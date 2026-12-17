@@ -7,7 +7,8 @@ Qiita 記事用の公開ファイルです。beamer のテーマ kkbeamer と、
 kkbeamer 本体: <https://github.com/KKTeX/Publicated-Files/tree/main/kkbeamer>
 
 - `minimal.tex`、`minimal.pdf`: 記事の「いちばん小さいスライド」（3 枚）
-- `figures/`: 記事の画像。`minimal.png` のほかは kkbeamer の見本 `examples/ivory-demo.tex` と作例 `examples/texconf2026/` のページ
+- `figures/`: 記事の画像。`minimal.png` のほかは、記事を書いたときの kkbeamer の見本と作例のページ（見本は今は `examples/guide.tex` にまとめた）
+- `figures-src/`: 冒頭の図 `hero-en.png`（英語版のガイド `examples/guide-en.tex` から 7 枚）と、表紙・章の扉の絵の置かれ方の図 4 枚を作り直す TeX と手順。`bash figures-src/make-figures.sh` で `figures/` に書き出す（ImageMagick と pdftoppm が要る）
 
 ## 組み方
 

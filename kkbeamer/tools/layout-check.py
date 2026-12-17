@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """組版後のページ画像で、余白・揃え・上下の釣り合いを測る。
 
-    python3 tools/layout-check.py build/ivory-demo.pdf [--pages 3-9] [--dpi 96]
+    python3 tools/layout-check.py build/guide.pdf [--pages 4-10] [--dpi 96]
             [--margin 72] [--gap 24] [--tol 3] [--skip 1,2,13]
 
 ページを灰色の画像にし、地の色と違う画素（面・罫線・文字）を「墨」とみなす。

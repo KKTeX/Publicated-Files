@@ -24,6 +24,13 @@
 %%   leading      \normalsize 以下の行送り倍率（既定 1.5）
 %%   leading-large \large 以上の行送り倍率（既定 1.25）
 %%
+%%   主な文字（どこでも書ける。kkb={...} で1枚だけも可）
+%%   script       本文の主な文字: ja（既定）/ latin。latin では、luatexja が和文として組む字を
+%%                CJK の字（かな・漢字・全角の記号など。luatexja の文字範囲 6・7）だけにする。
+%%                引用符 ’ “ ”・ダッシュ — –・… ・•・ギリシャ文字・矢印・€ などは欧文の書体で組む
+%%                （ja は luatexja の既定のまま。これらの字を和文の書体で組む）。
+%%                heading の balance=auto もこれを見る
+%%
 %% ■ 命令
 %%   \kkbfamily{<役割>}                    役割（serif / sans / mono / 足した名前）に切り替える
 %%   \kkbNewFontFamily{\命令}{<中身>}       欧文と和文を組にした切り替え命令を作る（中身は役割と同じ）
@@ -73,6 +80,9 @@
 
 \tl_new:N \l__kkbeamer_font_text_tl
 \tl_new:N \l__kkbeamer_font_ja_scale_tl
+%% 主な文字（ja|latin）
+\tl_new:N \l__kkbeamer_font_script_tl
+\tl_set:Nn \l__kkbeamer_font_script_tl { ja }
 %% 数式: 明示の指定（その場で適用）と、プリセットの既定（\begin{document} で、
 %% それまでに誰も数式フォントを決めていなければ適用）
 \tl_new:N   \l__kkbeamer_font_math_tl
@@ -254,6 +264,8 @@
             \use:c { __kkbeamer_font_preset_ \l_keys_choice_tl : }
           }
       } ,
+    script .choices:nn = { ja , latin }
+      { \tl_set_eq:NN \l__kkbeamer_font_script_tl \l_keys_choice_tl } ,
     size          .tl_set:N = \l__kkbeamer_font_size_tl ,
     scale         .tl_set:N = \l__kkbeamer_font_scale_tl ,
     leading       .tl_set:N = \l__kkbeamer_font_leading_tl ,
@@ -286,7 +298,8 @@
 \clist_map_inline:nn
   {
     \l__kkbeamer_font_size_tl , \l__kkbeamer_font_scale_tl ,
-    \l__kkbeamer_font_leading_tl , \l__kkbeamer_font_leading_large_tl
+    \l__kkbeamer_font_leading_tl , \l__kkbeamer_font_leading_large_tl ,
+    \l__kkbeamer_font_script_tl
   }
   { \kkbeamer_register_state:N #1 }
 \clist_map_inline:Nn \c__kkbeamer_font_sizes_clist
@@ -743,12 +756,49 @@
       { ( \l__kkbeamer_font_leading_tl ) }
   }
 
+%% ---------------------------------------------------------------------------
+%% 主な文字（script）
+%% ---------------------------------------------------------------------------
+%% luatexja の文字範囲 1〜9 の和文・欧文の別を決める。latin は CJK の字（範囲 6・7）だけを和文にする。
+%% ja に戻すときは、読み込んだときの luatexja の状態（ふつうは luatexja の既定）に戻す。
+%% 今の状態（kkbeamer が最後に入れた値）を覚えておき、script が変わったときだけ入れ直す。関係のない
+%% \kkbeamersetup（kkb={heading/…} など）で、利用者が自分で書いた \ltjsetparameter{jacharrange=…}
+%% を書き換えないため。luatexja の文字範囲は局所なので、覚えておく値も局所にする。
+\tl_new:N \l__kkbeamer_font_script_applied_tl
+\tl_set:Nn \l__kkbeamer_font_script_applied_tl { ja }
+%% 読み込んだときの状態を「-1,+2,…,+9」の形で（\ltjgetparameter は 1 が欧文、0 が和文）。
+%% 最後にコンマを付けない（luatexja は並びの後ろに「,,」を足して読むので、余ったコンマが字として出る）
+\seq_new:N \l__kkbeamer_font_ja_ranges_seq
+\int_step_inline:nn { 9 }
+  {
+    \seq_put_right:Ne \l__kkbeamer_font_ja_ranges_seq
+      { \int_compare:nNnTF { \ltjgetparameter { jacharrange } {#1} } = { 1 } { - } { + } #1 }
+  }
+\tl_const:Ne \c__kkbeamer_font_ja_ranges_tl { \seq_use:Nn \l__kkbeamer_font_ja_ranges_seq { , } }
+\cs_new_protected:Npn \__kkbeamer_font_apply_script:
+  {
+    \str_if_eq:VVF \l__kkbeamer_font_script_tl \l__kkbeamer_font_script_applied_tl
+      {
+        \tl_set_eq:NN \l__kkbeamer_font_script_applied_tl \l__kkbeamer_font_script_tl
+        \str_if_eq:VnTF \l__kkbeamer_font_script_tl { latin }
+          { \ltjsetparameter { jacharrange = { -1 , -2 , -3 , -4 , -5 , +6 , +7 , -8 , -9 } } }
+          { \exp_args:Ne \ltjsetparameter { jacharrange = { \c__kkbeamer_font_ja_ranges_tl } } }
+      }
+  }
+%% 主な文字が欧文か（heading の balance=auto が使う）
+\prg_new_conditional:Npnn \kkbeamer_if_latin: { p , T , F , TF }
+  {
+    \str_if_eq:VnTF \l__kkbeamer_font_script_tl { latin }
+      { \prg_return_true: } { \prg_return_false: }
+  }
+
 %% \kkbeamersetup の後: プリアンブルなら書体をその場で fontspec に渡し、文字サイズを計算し直す
 \cs_new_protected:Npn \__kkbeamer_font_update:
   {
     \kkbeamer_if_preamble:TF
       { \__kkbeamer_font_compute: \__kkbeamer_font_apply: }
       { \__kkbeamer_font_compute: \normalsize }
+    \__kkbeamer_font_apply_script:
   }
 \kkbeamer_register_update:n { \__kkbeamer_font_update: }
 \AtBeginDocument { \__kkbeamer_font_compute: \normalsize }

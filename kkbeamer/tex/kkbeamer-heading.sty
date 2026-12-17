@@ -20,6 +20,10 @@
 %%   title-font / title-color、eyebrow-font / eyebrow-color、subtitle-font / subtitle-color
 %%                          色は xcolor の色名。空なら beamer の frametitle / framesubtitle の色
 %%   phrase-break = true | false   和文を文節の切れ目でだけ改行する（既定 true。\kkbphrasebreak と同じ）
+%%   balance = auto | true | false 2行以上になったタイトルと副題の行の長さをそろえる（CSS の
+%%                          text-wrap: balance と同じ。行の数は変えずに、欄をいちばん狭くして組む）。
+%%                          auto（既定）は font/script=latin のときだけ true。和文は phrase-break で
+%%                          文節の切れ目に折り返すので、既定では行の長さをそろえない
 %%   max-lines = <数>       タイトルがこの行数を超えたら警告する（既定 0 = 調べない）。
 %%                          見出しを短く1行に保つための確認
 %%   レイアウトのキー（layout を書くと既定値に戻ってから、その名前の中身が入る）
@@ -56,7 +60,7 @@
 \prop_const_from_keyval:Nn \c__kkbeamer_heading_text_prop
   {
     layout = left , eyebrow = {} , decorations = {} , draw = {} , meta = {} ,
-    phrase-break = true , max-lines = 0 ,
+    phrase-break = true , balance = auto , max-lines = 0 ,
     title-font = \usebeamerfont{frametitle} , title-color = {} ,
     eyebrow-font = \usebeamerfont{framesubtitle} , eyebrow-color = {} ,
     subtitle-font = \usebeamerfont{framesubtitle} , subtitle-color = {} ,
@@ -184,6 +188,8 @@
     valign .choices:nn = { top , center , bottom }
       { \__kkbeamer_heading_put:nV { valign } \l_keys_choice_tl } ,
     padding .code:n = \__kkbeamer_heading_padding:n {#1} ,
+    balance .choices:nn = { auto , true , false }
+      { \__kkbeamer_heading_put:nV { balance } \l_keys_choice_tl } ,
   }
 \clist_map_inline:nn
   {
@@ -237,6 +243,7 @@
 \bool_new:N \l__kkbeamer_heading_has_eyebrow_bool
 \bool_new:N \l__kkbeamer_heading_has_subtitle_bool
 \bool_new:N \l__kkbeamer_heading_side_bool
+\bool_new:N \l__kkbeamer_heading_balance_bool
 \tl_new:N \l__kkbeamer_heading_tmp_tl
 \clist_new:N \l__kkbeamer_heading_decos_clist
 \tl_new:N \kkbeamer@hd@decorations
@@ -276,23 +283,37 @@
 %%   中身が空なら幅は 0（小見出しは無いものとして扱われる）。
 %%   中身の \linewidth は、どちらの回も欄の幅にする（字の大きさを決める測り方がそろうように）。
 %%   varwidth を使わないのは、行を詰め直すときに luatexja が和文の約物の空きをもう一度入れるため。
+%%   \l__kkbeamer_heading_balance_part_bool が真なら、2行以上のときに行の長さをそろえる（balance）。
 \box_new:N \l__kkbeamer_heading_measure_box
 \dim_new:N \l__kkbeamer_heading_natwd_dim
-\cs_new_protected:Npn \__kkbeamer_heading_part:Nnnn #1#2#3#4
+\bool_new:N \l__kkbeamer_heading_balance_part_bool
+\cs_new_protected:Npn \__kkbeamer_heading_measure:nnn #1#2#3
   {
     \hbox_set:Nn \l__kkbeamer_heading_measure_box
       {
-        \begin{minipage}[t]{#2}
+        \begin{minipage}[t]{#1}
           \dim_set:Nn \linewidth {#2}
-          #4
+          #3
         \end{minipage}
       }
-    \dim_set:Nn \l__kkbeamer_heading_natwd_dim
-      {
-        \lua_now:e
-          { tex.sprint ( kkbeamer.heading.natural_width ( \int_value:w \l__kkbeamer_heading_measure_box ) ) }
-        sp
-      }
+  }
+\cs_new:Npn \__kkbeamer_heading_measured_width:
+  {
+    \lua_now:e
+      { tex.sprint ( kkbeamer.heading.natural_width ( \int_value:w \l__kkbeamer_heading_measure_box ) ) }
+    sp
+  }
+\cs_new:Npn \__kkbeamer_heading_measured_lines:
+  {
+    \lua_now:e
+      { tex.sprint ( kkbeamer.heading.line_count ( \int_value:w \l__kkbeamer_heading_measure_box ) ) }
+  }
+\cs_new_protected:Npn \__kkbeamer_heading_part:Nnnn #1#2#3#4
+  {
+    \__kkbeamer_heading_measure:nnn {#2} {#2} {#4}
+    \bool_if:NT \l__kkbeamer_heading_balance_part_bool
+      { \__kkbeamer_heading_balance:nn {#2} {#4} }
+    \dim_set:Nn \l__kkbeamer_heading_natwd_dim { \__kkbeamer_heading_measured_width: }
     \hbox_set:Nn #1
       {
         #3
@@ -300,6 +321,46 @@
           \dim_set:Nn \linewidth {#2}
           #4
         \end{minipage}
+      }
+  }
+%% 行の長さをそろえる: 欄の幅で組んだ行の数 n が 2 以上なら、n 行のまま収まるいちばん狭い幅を
+%% 二分法で探し（0.25pt まで）、その幅で組み直す。試しに組むときは語の途中で切らせず、
+%% 1語が欄からはみ出す幅は収まらないものとして扱う。#1 = 欄の幅、#2 = 中身
+\int_new:N \l__kkbeamer_heading_target_int
+\dim_new:N \l__kkbeamer_heading_lo_dim
+\dim_new:N \l__kkbeamer_heading_hi_dim
+\dim_new:N \l__kkbeamer_heading_mid_dim
+\cs_new_protected:Npn \__kkbeamer_heading_balance:nn #1#2
+  {
+    \int_set:Nn \l__kkbeamer_heading_target_int { \__kkbeamer_heading_measured_lines: }
+    \int_compare:nNnT { \l__kkbeamer_heading_target_int } > { 1 }
+      {
+        \dim_set:Nn \l__kkbeamer_heading_hi_dim { \__kkbeamer_heading_measured_width: }
+        \dim_set:Nn \l__kkbeamer_heading_lo_dim
+          { \l__kkbeamer_heading_hi_dim / \l__kkbeamer_heading_target_int }
+        \int_step_inline:nn { 16 }
+          {
+            \dim_compare:nNnT
+              { \l__kkbeamer_heading_hi_dim - \l__kkbeamer_heading_lo_dim } > { .25pt }
+              {
+                \dim_set:Nn \l__kkbeamer_heading_mid_dim
+                  { ( \l__kkbeamer_heading_lo_dim + \l__kkbeamer_heading_hi_dim ) / 2 }
+                \__kkbeamer_heading_measure:nnn { \l__kkbeamer_heading_mid_dim } {#1}
+                  { \hyphenpenalty = 10000 \scan_stop: #2 }
+                \bool_lazy_or:nnTF
+                  {
+                    \int_compare_p:nNn { \__kkbeamer_heading_measured_lines: }
+                      > { \l__kkbeamer_heading_target_int }
+                  }
+                  {
+                    \dim_compare_p:nNn { \__kkbeamer_heading_measured_width: }
+                      > { \l__kkbeamer_heading_mid_dim }
+                  }
+                  { \dim_set_eq:NN \l__kkbeamer_heading_lo_dim \l__kkbeamer_heading_mid_dim }
+                  { \dim_set_eq:NN \l__kkbeamer_heading_hi_dim \l__kkbeamer_heading_mid_dim }
+              }
+          }
+        \__kkbeamer_heading_measure:nnn { \l__kkbeamer_heading_hi_dim } {#1} {#2}
       }
   }
 
@@ -370,6 +431,14 @@
     \__kkbeamer_heading_dim:nn { ewd } { eyebrow-width }
     \__kkbeamer_heading_dim:nn { sgap } { subtitle-gap }
     \dim_set:Nn \kkbeamer@hd@contentleft { \kkbeamer@hd@arealeft + \kkbeamer@hd@pl }
+    %% 行の長さをそろえるか（タイトルと副題だけ）
+    \str_case_e:nnF { \__kkbeamer_heading_item:n { balance } }
+      {
+        { true }  { \bool_set_true:N \l__kkbeamer_heading_balance_bool }
+        { false } { \bool_set_false:N \l__kkbeamer_heading_balance_bool }
+      }
+      { \bool_set:Nn \l__kkbeamer_heading_balance_bool { \kkbeamer_if_latin_p: } }
+    \bool_set_false:N \l__kkbeamer_heading_balance_part_bool
     \dim_set:Nn \kkbeamer@hd@contentwd { \kkbeamer@hd@areawd - \kkbeamer@hd@pl - \kkbeamer@hd@pr }
 
     %% 小見出し（eyebrow）
@@ -402,6 +471,7 @@
       }
 
     %% タイトルと副題の欄
+    \bool_set_eq:NN \l__kkbeamer_heading_balance_part_bool \l__kkbeamer_heading_balance_bool
     \bool_if:NTF \l__kkbeamer_heading_side_bool
       {
         \dim_set:Nn \kkbeamer@hd@colleft

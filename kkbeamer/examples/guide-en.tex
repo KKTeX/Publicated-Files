@@ -1,0 +1,549 @@
+% The English version of examples/guide.tex: how to use kkbeamer and look=ivory, set in kkbeamer and ivory.
+% It has the same pages in the same order as the Japanese guide. When one changes, change the other too.
+% Pages that show how to write something put the code on the left (or on top) and the result on the
+% right (or below). The result is set right there on the same page. Code blocks are set verbatim with
+% KKluaverb, so the same content is written twice (fix one, fix the other).
+% font/script=latin: only CJK characters go to the Japanese fonts (quotes, dashes and … use the Latin
+% fonts), and two-line headings get lines of even length (heading/balance).
+% Slide rules: one point per slide, spacing on the \kkbgap grid (24 units), left-aligned (only the
+% doors and the statement are centered), headings short and on one line, in sentence case with no final
+% period, no small gray side labels. Code lines stay within 34 characters in a 432-unit column
+% (code is 18 units). The Latin fonts have no ⇒ ≤ ✓ ★ or Greek letters; keep them out of the text.
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{geometry/paper=16:9, look=ivory, font={script=latin}}
+
+% The art on the cover, the section doors and the icons was drawn with an image model (examples/images)
+\setbeamertemplate{title page}[talk]
+\title{Using\\kkbeamer}
+\author{kkbeamer}
+\institute{look = ivory}
+\date{December 17, 2026}
+\titlegraphic{\includegraphics[height=.8\paperheight]{images/cover}}
+
+% The box on "Make your own box" (the same as the code on that page)
+\kkbNewBox{memo}{
+  kkb card,
+  colback=infosoft,
+}
+% The decoration on "Add your own decoration" (the same as the code on that page)
+\kkbNewHeadingDecoration{underbar}{%
+  \fill[accent] ([yshift=-12\kkbunit]title.south west)
+    rectangle ++(64\kkbunit,-6\kkbunit);}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+\begin{frame}{Today’s outline}
+  \kkbagenda{The basics, Headings, Boxes and parts, Tables and charts, Your own look}
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+\kkbsectionart[matcha]{images/door-start}
+\section{The basics}
+\begin{frame}[plain]\sectionpage\end{frame}
+
+\begin{frame}{The shape of a deck}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{look=ivory}
+\begin{document}
+\begin{frame}{Heading} Body
+\end{frame}
+\end{document}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{kkbgrid}[raster columns=1]
+        \begin{tile}[title=Preamble]
+          Loading and settings go before \code{\textbackslash begin\{document\}}
+        \end{tile}
+        \begin{tile}[title=frame]
+          One slide. \code{\{Heading\}} becomes its heading
+        \end{tile}
+      \end{kkbgrid}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Build it into a PDF}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{terminal}[title=zsh]
+> bash tools/build.sh deck.tex
+OK  deck  (3 pages, 0 warnings)
+\end{terminal}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{card}[title=Set with LuaLaTeX]
+        \code{build.sh} writes the PDF to \code{build/}. With \code{--render}, it writes page images too
+      \end{card}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{One command for every setting}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\kkbeamersetup{
+  geometry = {paper=16:9},
+  font     = {script=latin},
+  color    = {scheme=dark},
+}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      %% The first column is as wide as its words, so the English values stay on one line
+      \begin{kkbdata}{colspec={Q[l, font=\ttfamily] X[l]}, head=false}
+        geometry & Paper and margins \\
+        font & Typefaces and sizes \\
+        color & Colors and dark mode \\
+        heading & Headings \\
+        box & Boxes \\
+      \end{kkbdata}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[kkb={color/scheme=dark}]{Change one slide only}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\begin{frame}[kkb={
+    color/scheme=dark}]{…}
+  …
+\end{frame}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{card}[title=Dark on this slide only]
+        Settings in \code{kkb=\{…\}} apply to that frame only. The next slide is back to normal
+      \end{card}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Sizes are written in units}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\kkbeamersetup{geometry={
+  margin=72, title-gap=40}}
+\hspace{30\kkbunit}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{tikzpicture}[x=.33\kkbunit, y=.33\kkbunit,
+          lab/.style={font=\ttfamily\kkbfontsize{16}, text=ink, inner sep=0pt}]
+        \draw[figline, line width=1.5\kkbunit, fill=raised] (0,0) rectangle (960,-540);
+        \draw[accent, line width=1.5\kkbunit, dash pattern=on 6\kkbunit off 4\kkbunit]
+          (72,-120) rectangle (888,-484);
+        \node[lab, anchor=south] at (480,16) {960};
+        \node[lab, anchor=west] at (984,-270) {540};
+        \node[lab, anchor=north] at (36,-200) {72};
+        \node[lab, anchor=north] at (924,-200) {72};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+  \kkbcaption*{1 unit = 1/960 of the paper width.}{Write \code{10mm} for a real length.}
+\end{frame}
+
+\begin{frame}{Pick a typeface for each role}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\kkbeamersetup{font={
+  text = sans,
+  size = 22,
+}}
+\kkbfontsize{28}[1.4]
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{kkbgrid}[raster columns=1]
+        \begin{tile}[title=serif (default)]
+          {\rmfamily Set the types, then just write}
+        \end{tile}
+        \begin{tile}[title=sans]
+          {\sffamily Set the types, then just write}
+        \end{tile}
+      \end{kkbgrid}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Call colors by their roles}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\kkbeamersetup{color={
+  accent = 29AEA7,
+}}
+\textcolor{accent}{Key}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{tikzpicture}[x=\kkbunit, y=\kkbunit,
+          lab/.style={font=\ttfamily\kkbfontsize{18}, text=ink, anchor=west, inner sep=0pt}]
+        \foreach \c/\x/\y in {ink/0/0, body/0/-72, line/0/-144,
+                              accent/180/0, info/180/-72, panel/180/-144} {
+          \fill[\c, rounded corners=8\kkbunit] (\x,\y) rectangle ++(48,-48);
+          \draw[linestrong, line width=1\kkbunit, rounded corners=8\kkbunit] (\x,\y) rectangle ++(48,-48);
+          \node[lab] at (\x+64,\y-24) {\c};
+        }
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+\kkbsectionart[oat]{images/door-headings}
+\section{Headings}
+\begin{frame}[plain]\sectionpage\end{frame}
+
+\begin{frame}{Headings come in two layers}
+  \begin{kkbgrid}[raster columns=2, every box={icon position=left, icon size=72\kkbunit}]
+    \begin{card}[icon=images/icon-layout, title=Layout]
+      Decides where the title, eyebrow and subtitle go
+    \end{card}
+    \begin{card}[icon=images/icon-ornament, title=Decoration]
+      Draws rules and bands from the parts’ positions
+    \end{card}
+  \end{kkbgrid}
+\end{frame}
+
+\begin{frame}{Six heading types}
+  \begin{kkbgrid}[raster row skip=20\kkbunit, every box={bottom=0pt}]
+    \begin{tile}[title=ivory]Section nav, serif title\end{tile}
+    \begin{tile}[title=ivory-title]No section nav\end{tile}
+    \begin{tile}[title=ivory-sans]Meta on the right\end{tile}
+    \begin{tile}[title=ivory-bar]A band between rules\end{tile}
+    \begin{tile}[title=lede]A statement\end{tile}
+    \begin{tile}[title=statement]A question on dark\end{tile}
+  \end{kkbgrid}
+\end{frame}
+
+\begin{frame}[kkb={heading/style=lede}]{\lead{Swap the type} for one slide}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\begin{frame}[kkb={heading/style=lede}]
+  {\lead{Swap the type} for one slide}
+\end{codeblock}
+  \kkbvgap
+  {\kkbfontsize{20}[1.55]This heading uses the lede type. Only the part in \code{\textbackslash lead\{…\}} is set in sans\par}
+\end{frame}
+
+\begin{frame}[kkb={heading/add-decorations={underbar}}]{Add your own decoration}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\kkbNewHeadingDecoration{underbar}{%
+  \fill[accent] ([yshift=-12\kkbunit]title.south west)
+    rectangle ++(64\kkbunit,-6\kkbunit);}
+\begin{frame}[kkb={heading/add-decorations={underbar}}]
+\end{codeblock}
+\end{frame}
+
+\begin{frame}{Make a section door}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\kkbsectionart[oat]{door}
+\section{Headings}
+\begin{frame}[plain]
+  \sectionpage
+\end{frame}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{card}[title=One door per section]
+        Art goes in the square on the right, the number and title on the left. Pick the ground color in \code{[ ]}
+      \end{card}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+\kkbsectionart[cactus]{images/door-boxes}
+\section{Boxes and parts}
+\begin{frame}[plain]\sectionpage\end{frame}
+
+\begin{frame}{Lay out boxes}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\begin{kkbgrid}[raster columns=2]
+  \begin{card}[title=Write]
+    Text only
+  \end{card}
+  \begin{card}…\end{card}
+\end{kkbgrid}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{kkbgrid}[raster columns=2]
+        \begin{card}[title=Write]
+          Text only
+        \end{card}
+        \begin{card}[title=Build]
+          Into a PDF
+        \end{card}
+      \end{kkbgrid}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Three numbered columns}
+  \begin{kkbgrid}
+    \begin{step}[icon=images/icon-layout, title=Layout]Decide where the parts go\end{step}
+    \begin{step}[icon=images/icon-ornament, title=Decoration]Stack them up by name\end{step}
+    \begin{step}[icon=images/icon-override, title=Override]Change just one slide\end{step}
+  \end{kkbgrid}
+\end{frame}
+
+\begin{frame}{Two kinds of quotes}
+  \begin{columns}[T]
+    \begin{column}{.48\textwidth}
+      \begin{quotebox}[title=kkbeamer, source={A user}{Makes slides}]
+        Swapping just the decoration never breaks the rest.”
+      \end{quotebox}
+    \end{column}
+    \begin{column}{.46\textwidth}
+      \begin{blockquote}
+        Box colors are role names, so a new background is all it takes to go dark.
+      \end{blockquote}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{App window and chat}
+  \begin{window}[title=Chat, width=.72\textwidth]
+    \begin{bubble}
+      I only want to change the heading decoration
+    \end{bubble}
+    \begin{reply}
+      I’ll rewrite \code{heading/decorations}.
+    \end{reply}
+  \end{window}
+\end{frame}
+
+\begin{frame}{Make your own box}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\kkbNewBox{memo}{
+  kkb card,
+  colback=infosoft,
+}
+\begin{memo}[title=Note]
+  …
+\end{memo}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{memo}[title=Note]
+        The card type with only the background changed. Once it has a name, use the same shape anywhere
+      \end{memo}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Parts inside a line}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\chip{chip} \code{code}
+\badge{NEW}
+\button[primary]{Get started}
+\marker{This matters}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \chip{chip}\hspace{12\kkbunit}\code{code}\hspace{12\kkbunit}\badge{NEW}
+      \kkbvgap
+      \button[primary]{Get started}
+      \kkbvgap
+      \marker{This matters}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+
+\begin{frame}{Code block and terminal}
+  \begin{columns}[T]
+    \begin{column}{360\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\begin{frame}[kkb={
+  heading/style=lede}]
+  % change one slide
+\end{frame}
+\end{codeblock}
+    \end{column}
+    \begin{column}{432\kkbunit}
+\begin{terminal}[title=zsh]
+> bash tools/build.sh deck.tex
+OK  deck  (16 pages)
+\end{terminal}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+\kkbsectionart[heather]{images/door-tables}
+\section{Tables and charts}
+\begin{frame}[plain]\sectionpage\end{frame}
+
+\begin{frame}{Benchmark table}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\begin{kkbbench}[hero=2]
+  Method & Block & All \\
+  Edit & \win 34 ms & 1.3 s \\
+  Add & \win 41 ms & 1.3 s \\
+\end{kkbbench}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{kkbbench}[hero=2]
+        Method & Block & All \\
+        Edit & \win 34 ms & 1.3 s \\
+        Add & \win 41 ms & 1.3 s \\
+      \end{kkbbench}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Bars to compare}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\begin{kkbbars}[width=300]
+  \kkbbar{All}{1300}[1.3 s]
+  \kkbbar[hero]{Block}{34}[34 ms]
+\end{kkbbars}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{kkbbars}[width=300]
+        \kkbbar{All}{1300}[1.3 s]
+        \kkbbar[hero]{Block}{34}[34 ms]
+      \end{kkbbars}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Charts with pgfplots}
+  \noindent
+    \begin{tikzpicture}
+      \begin{axis}[kkb chart, width=659\kkbunit, height=168\kkbunit,
+          xmin=0, xmax=80, ymin=0, ymax=1400, xtick={10,20,40,80}, ytick={0,700,1400},
+          ]
+        \addplot[kkb series=chartgray] coordinates {(10,180) (20,340) (40,690) (80,1300)}
+          \kkbendlabel{All};
+        \addplot[kkb series=clay] coordinates {(10,30) (20,32) (40,34) (80,36)}
+          \kkbendlabel{Per block};
+      \end{axis}
+    \end{tikzpicture}
+  \kkbcaption*{kkb chart and kkb series.}{Pages across, ms up. Sample values for this guide.}
+\end{frame}
+
+\begin{frame}{Figures with TikZ}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\begin{tikzpicture}
+  \node[kkb fig box] (a) {Source};
+  \node[kkb fig hero, below=of a]
+    (b) {PDF};
+  \draw[kkb fig arrow] (a) -- (b);
+\end{tikzpicture}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \centering
+      \begin{tikzpicture}
+        \node[kkb fig box] (a) {Source};
+        \node[kkb fig hero, below=of a]
+          (b) {PDF};
+        \draw[kkb fig arrow] (a) -- (b);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+\kkbsectionart{images/door-accent}
+\section{Your own look}
+\begin{frame}[plain]\sectionpage\end{frame}
+
+\begin{frame}[kkb={color={accent=29AEA7, accentstrong=10706B, accentsoft=C7F1EF, clay=29AEA7}}]{Change the accent}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\begin{frame}[kkb={color={
+    accent=29AEA7,
+    accentstrong=10706B,
+    accentsoft=C7F1EF,
+    clay=29AEA7}}]
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{kkbbars}[width=300]
+        \kkbbar{All}{1300}[1.3 s]
+        \kkbbar[hero]{Block}{34}[34 ms]
+      \end{kkbbars}
+      \kkbvgap
+      \button[primary]{Get started}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Make your own look}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=kkbeamer-look-mine.sty, highlight=tex]
+\kkbeamersetup{
+  color = {accent=2CA3A0},
+  font  = {text=sans},
+}
+\kkbNewBox{memo}{
+  colback=accentsoft}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{kkbgrid}[raster columns=1]
+        \begin{step}[title=Write a sty]\code{kkbeamer-look-<name>.sty}\end{step}
+        \begin{step}[title=Load it by name]\code{look=<name>}\end{step}
+      \end{kkbgrid}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Check what you built}
+  \begin{columns}[T]
+    \begin{column}{480\kkbunit}
+\begin{terminal}[title=zsh]
+> python3 tools/layout-check.py \
+    build/deck.pdf
+page 2: PASS
+page 3: FAIL
+  - gap: 30.0 (step 24)
+\end{terminal}
+    \end{column}
+    \begin{column}{312\kkbunit}
+      \begin{card}[title=Fix by the numbers]
+        It measures margins, alignment and overflow. Fix until no FAIL is left
+      \end{card}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[kkb={color/scheme=dark, heading={style=statement, eyebrow={\kkbcaps{kkbeamer}}}}]{Set the types,\\then just write}
+\end{frame}
+
+\end{document}

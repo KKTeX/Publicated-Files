@@ -1,4 +1,4 @@
--- kkbeamer-heading.lua — 見出しの部品の自然な幅を測る（kkbeamer-heading.sty から読む）
+-- kkbeamer-heading.lua — 見出しの部品の自然な幅と行の数を測る（kkbeamer-heading.sty から読む）
 --
 -- 部品（小見出し・題・副題）は、欄の幅の minipage で一度組み、各行の中身の自然な幅の最大を測る。
 -- その幅の minipage で組み直すので、行を組み直さずに済む（varwidth は行を \unhbox して箱に詰め直すため、
@@ -43,6 +43,21 @@ local function natural_width(boxnum)
   return w
 end
 
+-- 箱の番号を受け取り、中の minipage（vlist）の段落の行の数を返す（balance が使う）
+local function line_count(boxnum)
+  local b = tex.box[boxnum]
+  if not b then return 0 end
+  local c = 0
+  for n in node.traverse(b.head) do
+    if n.id == VLIST then
+      for m in node.traverse(n.head) do
+        if m.id == HLIST and m.subtype == LINE then c = c + 1 end
+      end
+    end
+  end
+  return c
+end
+
 kkbeamer = kkbeamer or {}
-kkbeamer.heading = { natural_width = natural_width }
+kkbeamer.heading = { natural_width = natural_width, line_count = line_count }
 return kkbeamer.heading

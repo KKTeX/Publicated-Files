@@ -8,6 +8,8 @@
 #  11. \kkbsectionlabel が短い題（\section[短い題]{長い題} の短い題）を出すか
 #  12. 見出しの部品の箱が中身の幅になるか（色を付けても欄いっぱいにならない、和文の約物の空きが増えない、
 #      空の小見出しは無いものとして扱う）
+#  13. heading/balance（font/script=latin の既定）で、2行になった欧文の題の行の長さがそろうか
+#  14. ivory の \marker が行をまたいで塗れるか（luwa-ul）
 set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 export TEXINPUTS="$root/tex//:$root/tests//:${TEXINPUTS:-}"
@@ -112,13 +114,13 @@ err "unknown heading style" "Unknown heading style\|unknown-heading-style\|headi
 err "unknown heading layout" "layout 'nope'\|unknown-heading-layout\|Unknown heading layout" '\kkbeamersetup{heading/layout=nope}\begin{document}\end{document}'
 err "look in body" "look can only be used in the preamble" '\begin{document}\kkbeamersetup{look=ivory}\end{document}'
 
-echo "== 5. look=ivory demo"
-if bash "$root/tools/build.sh" "$root/examples/ivory-demo.tex" >/dev/null; then
-  pages=$(pdfinfo "$root/build/ivory-demo.pdf" | awk '/^Pages/{print $2}')
-  errs=$(grep -c "^!" "$root/build/ivory-demo.log")
-  [[ "$errs" == 0 ]] && pass "ivory-demo builds ($pages pages, 0 errors)" || bad "ivory-demo has $errs errors"
+echo "== 5. look=ivory guide"
+if bash "$root/tools/build.sh" "$root/examples/guide.tex" >/dev/null; then
+  pages=$(pdfinfo "$root/build/guide.pdf" | awk '/^Pages/{print $2}')
+  errs=$(grep -c "^!" "$root/build/guide.log")
+  [[ "$errs" == 0 ]] && pass "guide builds ($pages pages, 0 errors)" || bad "guide has $errs errors"
 else
-  bad "build ivory-demo"
+  bad "build guide"
 fi
 
 echo "== 6. phrase breaks and one-line headings"
@@ -424,6 +426,77 @@ if run hb-width; then
   grep -q "Failed to reprocess" "$tmp/hb-width.log" && bad "varwidth warnings in the log" || pass "no varwidth warnings"
 else
   bad "build hb-width (build/tests/hb-width.log)"
+fi
+
+echo "== 13. heading/balance: lines of even length for Latin headings"
+# font/script=latin なら（balance=auto）、2行になった題の行の長さをそろえる（CSS の text-wrap: balance）。
+# balance=false・script=ja（既定）は、TeX のまま1行目に詰める。\\ で決めた改行はそのまま。中央揃えでも同じ
+cat > "$tmp/hb-balance.tex" <<'TEX'
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{geometry/paper=16:9, font/script=latin,
+  heading={layout=left, padding={right=380}, title-font=\normalfont\kkbfontsize{40}[1.2]}}
+\setbeamertemplate{navigation symbols}{}
+\begin{document}
+\begin{frame}{Where does decoration end and layout begin?}\end{frame}
+\begin{frame}[kkb={heading/balance=false}]{Where does decoration end and layout begin?}\end{frame}
+\begin{frame}[kkb={font/script=ja}]{Where does decoration end and layout begin?}\end{frame}
+\begin{frame}[kkb={heading/align=center}]{Where does decoration end and layout begin?}\end{frame}
+\begin{frame}{Two lines\\on purpose here}\end{frame}
+\begin{frame}{A short heading}\end{frame}
+\end{document}
+TEX
+if run hb-balance; then
+  lines() { pdftotext -f "$1" -l "$1" -layout "$tmp/hb-balance.pdf" - | tr -d '\f' | sed 's/^ *//; s/ *$//' | grep -v '^$' | tr '\n' '|'; }
+  for spec in "1|Where does decoration|end and layout begin?|" \
+              "2|Where does decoration end|and layout begin?|" \
+              "3|Where does decoration end|and layout begin?|" \
+              "4|Where does decoration|end and layout begin?|" \
+              "5|Two lines|on purpose here|" \
+              "6|A short heading|"; do
+    p=${spec%%|*}; want=${spec#*|}; got=$(lines "$p")
+    [[ "$got" == "$want" ]] && pass "balance page $p: $got" || bad "balance page $p: '$got' (want '$want')"
+  done
+  grep -q "^!" "$tmp/hb-balance.log" && bad "balance: errors in the log" || pass "balance: no errors"
+else
+  bad "build hb-balance (build/tests/hb-balance.log)"
+fi
+
+echo "== 14. ivory \\marker wraps across lines (luwa-ul)"
+# 狭い段に長い \marker を置く。2行以上に折り返し、塗り（#FBDB63）が行ごとに分かれて出て、
+# はみ出しの警告が出ないこと。\marker[accentsoft] と luwa-ul の命令がそのまま使えること
+cat > "$tmp/hb-marker.tex" <<'TEX'
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{geometry/paper=16:9, look=ivory}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{}
+\begin{document}
+\begin{frame}
+  \parbox{300\kkbunit}{前の段落と\marker{二つの記録を比べて変わったところだけを組み直す}という流れ}
+  \par\bigskip
+  \marker[accentsoft]{peach} と \underLineKK{下線} と \namiKK{波線}
+\end{frame}
+\end{document}
+TEX
+if run hb-marker; then
+  grep -q "Overfull \\\\hbox" "$tmp/hb-marker.log" && bad "Overfull \\hbox with a long \\marker" || pass "no Overfull with a long \\marker"
+  pdftoppm -r 144 -png -f 1 -l 1 -singlefile "$tmp/hb-marker.pdf" "$tmp/hb-marker"
+  # 塗りの色（黄 #FBDB63）のある画素の行が、上下に何本の帯に分かれるか（= 塗られた行の数）
+  bands() {
+    local h; h=$(magick identify -format %h "$tmp/hb-marker.png")
+    magick "$tmp/hb-marker.png" -fuzz 3% -fill black +opaque "$1" -fill white -opaque "$1" \
+        -colorspace gray -scale "1x${h}!" -depth 8 txt:- \
+      | python3 -c 'import sys,re
+v=[int(m.group(1)) for m in (re.search(r"gray\((\d+)",l) for l in sys.stdin) if m]
+print(sum(1 for i,x in enumerate(v) if x>0 and (i==0 or v[i-1]==0)))'
+  }
+  n=$(bands '#FBDB63')
+  [[ "$n" -ge 2 ]] && pass "long \\marker is filled on $n lines" || bad "long \\marker filled on '$n' line(s), expected 2 or more"
+  n=$(bands '#EBC9B7')
+  [[ "$n" -ge 1 ]] && pass "\\marker[accentsoft] fills in peach" || bad "\\marker[accentsoft] has no peach fill"
+else
+  bad "build hb-marker (build/tests/hb-marker.log)"
 fi
 
 echo

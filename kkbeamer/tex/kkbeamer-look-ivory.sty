@@ -45,6 +45,10 @@
 
 \RequirePackage{tabularray}
 \RequirePackage{pgfplots}
+%% \marker の塗りは luwa-ul（lua-ul の上で和文に合わせた下線と蛍光ペン）。行をまたいで塗れる。
+%% luwa-ul は luacolor・lua-ul・luatexja-adjust も読む（色は属性で付き、和文の行の調整が有効になる）。
+%% \underLineKK・\namiKK・\tenKK・\thinHighLight などもそのまま使える
+\RequirePackage{luwa-ul}
 \pgfplotsset{compat=1.18}
 \usetikzlibrary{calc,positioning,fit,arrows.meta}
 
@@ -665,10 +669,10 @@
 }
 %% 語の強調の塗り（動画の黄色い蛍光ペン）
 %%   \marker{語}（黄）、\marker[accentsoft]{語}（peach）
-%%   塗りの高さは字の大きさで決める（行送り 1.2 の支柱と同じ、ベースラインの上 .84em・下 .36em に
-%%   内余白 2）。今の行送りの支柱で塗ると、本文 24×1.55 や 28×1.4 では上下に太く重くなる
-\NewDocumentCommand\marker{O{marker} m}{\tikz[baseline]\node[fill=#1, text=markerink, inner xsep=3\kkbunit,
-  inner ysep=2\kkbunit, anchor=base, font=\bfseries]{\vrule width 0pt height .84em depth .36em\relax#2};}
+%%   塗りは luwa-ul の \thickHighLightAuto（高さ 1.15 字、和文の字面の上下の中央。下に出る欧文の字が
+%%   あれば、その分だけ下に伸ばす）。和文・欧文とも行の途中で折り返し、折り返した行もそれぞれ塗る。
+%%   左右の内余白 3 は塗りの中の \kern（行頭・行末に来れば消える）。塗りは行の寸法を変えない
+\NewDocumentCommand\marker{O{marker} +m}{\thickHighLightAuto[color=#1]{\bfseries\color{markerink}\kern3\kkbunit #2\kern3\kkbunit}}
 %% メタ行の「···」（36×18px の全丸、地 #E8E6DC）
 \newcommand\kkbpill{\tikz[baseline=-.3ex]{%
   \fill[chip, rounded corners=10\kkbunit] (-21\kkbunit,-10.5\kkbunit) rectangle (21\kkbunit,10.5\kkbunit);

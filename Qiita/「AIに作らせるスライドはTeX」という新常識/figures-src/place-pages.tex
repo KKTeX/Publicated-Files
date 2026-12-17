@@ -1,0 +1,37 @@
+% 記事の「表紙と章の扉」の図の元になるページ。make-figures.sh が組む。
+% 絵は kkbeamer の examples/images と、make-figures.sh が作る wide.png・scene.png（TEXINPUTS で探す）
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{geometry/paper=16:9, look=ivory}
+
+\setbeamertemplate{title page}[talk]
+\title{kkbeamer\\の使い方}
+\author{kkbeamer}
+\institute{look = ivory}
+\date{December 17, 2026}
+
+\begin{document}
+% 1. 表紙: \titlegraphic の絵をそのまま置く（guide と同じ）
+\titlegraphic{\includegraphics[height=.8\paperheight]{cover}}
+\begin{frame}[plain]\titlepage\end{frame}
+
+% 2. 章の扉（guide の 17 枚目と同じ絵と色）
+\setcounter{section}{2}
+\kkbsectionart[cactus]{door-boxes}
+\section{箱と部品}
+\begin{frame}[plain]\sectionpage\end{frame}
+
+% 3・4. 横長の絵と縦長の絵の扉（図では正方形だけを切り出して使う）
+\kkbsectionart[oat]{wide}
+\section{横長}
+\begin{frame}[plain]\sectionpage\end{frame}
+\kkbsectionart[heather]{cover}
+\section{縦長}
+\begin{frame}[plain]\sectionpage\end{frame}
+
+% 5・6. 表紙: \kkbcoverimage で 296 × 396 の枠に合わせて切る（focus を変える）
+\titlegraphic{\kkbcoverimage[round=16, focus=.25/.5]{296}{396}{scene}}
+\begin{frame}[plain]\titlepage\end{frame}
+\titlegraphic{\kkbcoverimage[round=16, focus=.75/.5]{296}{396}{scene}}
+\begin{frame}[plain]\titlepage\end{frame}
+\end{document}

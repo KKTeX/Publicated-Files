@@ -1,0 +1,545 @@
+% kkbeamer と look=ivory の使い方を、kkbeamer と ivory で組んだスライド。
+% 書き方のページは、左（または上）にコード、右（または下）にその組み上がりを置く。
+% 組み上がりは同じページの中でじかに組む。コードの枠の中身は KKluaverb で生のまま組むので、
+% 同じ中身を2回書いている（片方を直したら、もう片方も直す）。
+% スライドの作法: 1枚に言うことは1つ、余白は \kkbgap（24 単位）の刻み、揃えは左
+% （扉と問いのページだけ中央）、見出しは短く1行、灰色の二次ラベルは控える。
+% コードの行は、432 単位の段で 34 字まで（コードの字は 18 単位）。
+% 英語版は guide-en.tex（同じページを同じ順に組む）。片方を直したら、もう片方も直す。
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{geometry/paper=16:9, look=ivory}
+
+% 絵（表紙・章の扉・アイコン）は画像生成で描いたもの（examples/images）
+\setbeamertemplate{title page}[talk]
+\title{kkbeamer\\の使い方}
+\author{kkbeamer}
+\institute{look = ivory}
+\date{December 17, 2026}
+\titlegraphic{\includegraphics[height=.8\paperheight]{images/cover}}
+
+% 「自分の箱を作る」のページで使う箱（ページのコードと同じ中身）
+\kkbNewBox{memo}{
+  kkb card,
+  colback=infosoft,
+}
+% 「自分の飾りを足す」のページで使う飾り（ページのコードと同じ中身）
+\kkbNewHeadingDecoration{underbar}{%
+  \fill[accent] ([yshift=-12\kkbunit]title.south west)
+    rectangle ++(64\kkbunit,-6\kkbunit);}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+\begin{frame}{今日の流れ}
+  \kkbagenda{基本の書き方, 見出し, 箱と部品, 表とグラフ, 自分の見た目}
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+\kkbsectionart[matcha]{images/door-start}
+\section{基本の書き方}
+\begin{frame}[plain]\sectionpage\end{frame}
+
+\begin{frame}{原稿の形}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{look=ivory}
+\begin{document}
+\begin{frame}{見出し} 本文
+\end{frame}
+\end{document}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{kkbgrid}[raster columns=1]
+        \begin{tile}[title=プリアンブル]
+          \code{\textbackslash begin\{document\}} より前に、読み込みと設定を書く
+        \end{tile}
+        \begin{tile}[title=frame]
+          スライド1枚。\code{\{見出し\}} がそのページの見出しになる
+        \end{tile}
+      \end{kkbgrid}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{組んで PDF にする}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{terminal}[title=zsh]
+> bash tools/build.sh deck.tex
+OK  deck  (3 pages, 0 warnings)
+\end{terminal}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{card}[title=LuaLaTeX で組む]
+        \code{build.sh} は \code{build/} に PDF を出す。\code{--render} を付けると、ページの画像も出す
+      \end{card}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{設定は1つの命令で書く}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\kkbeamersetup{
+  geometry = {paper=16:9},
+  font     = {text=sans},
+  color    = {scheme=dark},
+}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{kkbdata}{colspec={X[l, font=\ttfamily] X[l]}, head=false}
+        geometry & 用紙と余白 \\
+        font & 書体と字 \\
+        color & 色と黒地 \\
+        heading & 見出し \\
+        box & 箱 \\
+      \end{kkbdata}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[kkb={color/scheme=dark}]{1枚だけ設定を替える}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\begin{frame}[kkb={
+    color/scheme=dark}]{…}
+  …
+\end{frame}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{card}[title=このページだけ黒地]
+        \code{kkb=\{…\}} に書いた設定は、そのフレームにだけ効く。次のページで元に戻る
+      \end{card}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{寸法は「単位」で書く}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\kkbeamersetup{geometry={
+  margin=72, title-gap=40}}
+\hspace{30\kkbunit}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{tikzpicture}[x=.33\kkbunit, y=.33\kkbunit,
+          lab/.style={font=\ttfamily\kkbfontsize{16}, text=ink, inner sep=0pt}]
+        \draw[figline, line width=1.5\kkbunit, fill=raised] (0,0) rectangle (960,-540);
+        \draw[accent, line width=1.5\kkbunit, dash pattern=on 6\kkbunit off 4\kkbunit]
+          (72,-120) rectangle (888,-484);
+        \node[lab, anchor=south] at (480,16) {960};
+        \node[lab, anchor=west] at (984,-270) {540};
+        \node[lab, anchor=north] at (36,-200) {72};
+        \node[lab, anchor=north] at (924,-200) {72};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+  \kkbcaption*{1 単位 = 用紙の幅の 1/960.}{\code{10mm} と書けば実寸。}
+\end{frame}
+
+\begin{frame}{書体は役割ごとに選ぶ}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\kkbeamersetup{font={
+  text = sans,
+  size = 22,
+}}
+\kkbfontsize{28}[1.4]
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{kkbgrid}[raster columns=1]
+        \begin{tile}[title=serif（既定）]
+          {\rmfamily 型を決めて、中身だけ書く}
+        \end{tile}
+        \begin{tile}[title=sans]
+          {\sffamily 型を決めて、中身だけ書く}
+        \end{tile}
+      \end{kkbgrid}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{色は役割の名前で呼ぶ}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\kkbeamersetup{color={
+  accent = 29AEA7,
+}}
+\textcolor{accent}{強調}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{tikzpicture}[x=\kkbunit, y=\kkbunit,
+          lab/.style={font=\ttfamily\kkbfontsize{18}, text=ink, anchor=west, inner sep=0pt}]
+        \foreach \c/\x/\y in {ink/0/0, body/0/-72, line/0/-144,
+                              accent/180/0, info/180/-72, panel/180/-144} {
+          \fill[\c, rounded corners=8\kkbunit] (\x,\y) rectangle ++(48,-48);
+          \draw[linestrong, line width=1\kkbunit, rounded corners=8\kkbunit] (\x,\y) rectangle ++(48,-48);
+          \node[lab] at (\x+64,\y-24) {\c};
+        }
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+\kkbsectionart[oat]{images/door-headings}
+\section{見出し}
+\begin{frame}[plain]\sectionpage\end{frame}
+
+\begin{frame}{見出しはレイアウトと飾りの2層}
+  \begin{kkbgrid}[raster columns=2, every box={icon position=left, icon size=72\kkbunit}]
+    \begin{card}[icon=images/icon-layout, title=レイアウト]
+      題・小見出し・副題をどこに置くかを決める
+    \end{card}
+    \begin{card}[icon=images/icon-ornament, title=飾り]
+      置いた部品の位置を使って、罫線や帯を描く
+    \end{card}
+  \end{kkbgrid}
+\end{frame}
+
+\begin{frame}{見出しの型は6つ}
+  \begin{kkbgrid}[raster row skip=20\kkbunit, every box={bottom=0pt}]
+    \begin{tile}[title=ivory]章ナビと明朝の題\end{tile}
+    \begin{tile}[title=ivory-title]章ナビなし\end{tile}
+    \begin{tile}[title=ivory-sans]右にメタ情報\end{tile}
+    \begin{tile}[title=ivory-bar]罫線で挟んだ帯\end{tile}
+    \begin{tile}[title=lede]宣言文\end{tile}
+    \begin{tile}[title=statement]黒地の問い\end{tile}
+  \end{kkbgrid}
+\end{frame}
+
+\begin{frame}[kkb={heading/style=lede}]{\lead{型を} 1枚だけ替える}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\begin{frame}[kkb={heading/style=lede}]
+  {\lead{型を} 1枚だけ替える}
+\end{codeblock}
+  \kkbvgap
+  {\kkbfontsize{20}[1.55]このページの見出しが lede の型。\code{\textbackslash lead\{…\}} の部分だけサンセリフになる\par}
+\end{frame}
+
+\begin{frame}[kkb={heading/add-decorations={underbar}}]{自分の飾りを足す}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\kkbNewHeadingDecoration{underbar}{%
+  \fill[accent] ([yshift=-12\kkbunit]title.south west)
+    rectangle ++(64\kkbunit,-6\kkbunit);}
+\begin{frame}[kkb={heading/add-decorations={underbar}}]
+\end{codeblock}
+\end{frame}
+
+\begin{frame}{章の扉を作る}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\kkbsectionart[oat]{door}
+\section{見出し}
+\begin{frame}[plain]
+  \sectionpage
+\end{frame}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{card}[title=扉は章ごとに1枚]
+        右の正方形に挿絵を置き、左に章の番号と題を出す。地の色は \code{[ ]} で選ぶ
+      \end{card}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+\kkbsectionart[cactus]{images/door-boxes}
+\section{箱と部品}
+\begin{frame}[plain]\sectionpage\end{frame}
+
+\begin{frame}{箱を並べる}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\begin{kkbgrid}[raster columns=2]
+  \begin{card}[title=書く]
+    中身だけ
+  \end{card}
+  \begin{card}…\end{card}
+\end{kkbgrid}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{kkbgrid}[raster columns=2]
+        \begin{card}[title=書く]
+          中身だけ
+        \end{card}
+        \begin{card}[title=組む]
+          PDF にする
+        \end{card}
+      \end{kkbgrid}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{番号付きの3列}
+  \begin{kkbgrid}
+    \begin{step}[icon=images/icon-layout, title=レイアウト]部品の置き場所を決める\end{step}
+    \begin{step}[icon=images/icon-ornament, title=飾り]名前を並べて重ねる\end{step}
+    \begin{step}[icon=images/icon-override, title=上書き]1枚だけ替える\end{step}
+  \end{kkbgrid}
+\end{frame}
+
+\begin{frame}{引用は2つの型}
+  \begin{columns}[T]
+    \begin{column}{.48\textwidth}
+      \begin{quotebox}[title=kkbeamer, source={利用者}{スライドを作る人}]
+        飾りだけ差し替えても全体が崩れない。”
+      \end{quotebox}
+    \end{column}
+    \begin{column}{.46\textwidth}
+      \begin{blockquote}
+        箱の色は役割の色名なので、地を替えるだけで黒地にもなる。
+      \end{blockquote}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{アプリの窓と会話}
+  \begin{window}[title=Chat, width=.72\textwidth]
+    \begin{bubble}
+      見出しの飾りだけ変えたい
+    \end{bubble}
+    \begin{reply}
+      \code{heading/decorations} を書き替えます。
+    \end{reply}
+  \end{window}
+\end{frame}
+
+\begin{frame}{自分の箱を作る}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\kkbNewBox{memo}{
+  kkb card,
+  colback=infosoft,
+}
+\begin{memo}[title=補足]
+  …
+\end{memo}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{memo}[title=補足]
+        型 card をもとに、地の色だけ替えた箱。名前を付ければ、何度でも同じ形で使える
+      \end{memo}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{行の中の部品}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\chip{chip} \code{code}
+\badge{NEW}
+\button[primary]{はじめる}
+\marker{ここが大事}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \chip{chip}\hspace{12\kkbunit}\code{code}\hspace{12\kkbunit}\badge{NEW}
+      \kkbvgap
+      \button[primary]{はじめる}
+      \kkbvgap
+      \marker{ここが大事}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+
+\begin{frame}{コードの枠とターミナル}
+  \begin{columns}[T]
+    \begin{column}{360\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\begin{frame}[kkb={
+  heading/style=lede}]
+  % 1枚だけ替える
+\end{frame}
+\end{codeblock}
+    \end{column}
+    \begin{column}{432\kkbunit}
+\begin{terminal}[title=zsh]
+> bash tools/build.sh deck.tex
+OK  deck  (16 pages)
+\end{terminal}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+\kkbsectionart[heather]{images/door-tables}
+\section{表とグラフ}
+\begin{frame}[plain]\sectionpage\end{frame}
+
+\begin{frame}{ベンチマーク表}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\begin{kkbbench}[hero=2]
+  方法 & 段落 & 全部 \\
+  修正 & \win 34 ms & 1.3 s \\
+  追加 & \win 41 ms & 1.3 s \\
+\end{kkbbench}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{kkbbench}[hero=2]
+        方法 & 段落 & 全部 \\
+        修正 & \win 34 ms & 1.3 s \\
+        追加 & \win 41 ms & 1.3 s \\
+      \end{kkbbench}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{比較の横棒}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\begin{kkbbars}[width=300]
+  \kkbbar{全部}{1300}[1.3 s]
+  \kkbbar[hero]{段落}{34}[34 ms]
+\end{kkbbars}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{kkbbars}[width=300]
+        \kkbbar{全部}{1300}[1.3 s]
+        \kkbbar[hero]{段落}{34}[34 ms]
+      \end{kkbbars}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{グラフは pgfplots で}
+  \noindent
+    \begin{tikzpicture}
+      \begin{axis}[kkb chart, width=659\kkbunit, height=168\kkbunit,
+          xmin=0, xmax=80, ymin=0, ymax=1400, xtick={10,20,40,80}, ytick={0,700,1400},
+          ]
+        \addplot[kkb series=chartgray] coordinates {(10,180) (20,340) (40,690) (80,1300)}
+          \kkbendlabel{全部};
+        \addplot[kkb series=clay] coordinates {(10,30) (20,32) (40,34) (80,36)}
+          \kkbendlabel{段落ごと};
+      \end{axis}
+    \end{tikzpicture}
+  \kkbcaption*{kkb chart と kkb series.}{横軸はページ数、縦軸は ms。見本のための仮の値。}
+\end{frame}
+
+\begin{frame}{図は TikZ で}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\begin{tikzpicture}
+  \node[kkb fig box] (a) {原稿};
+  \node[kkb fig hero, below=of a]
+    (b) {PDF};
+  \draw[kkb fig arrow] (a) -- (b);
+\end{tikzpicture}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \centering
+      \begin{tikzpicture}
+        \node[kkb fig box] (a) {原稿};
+        \node[kkb fig hero, below=of a]
+          (b) {PDF};
+        \draw[kkb fig arrow] (a) -- (b);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+\kkbsectionart{images/door-accent}
+\section{自分の見た目}
+\begin{frame}[plain]\sectionpage\end{frame}
+
+\begin{frame}[kkb={color={accent=29AEA7, accentstrong=10706B, accentsoft=C7F1EF, clay=29AEA7}}]{アクセントを替える}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\begin{frame}[kkb={color={
+    accent=29AEA7,
+    accentstrong=10706B,
+    accentsoft=C7F1EF,
+    clay=29AEA7}}]
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{kkbbars}[width=300]
+        \kkbbar{全部}{1300}[1.3 s]
+        \kkbbar[hero]{段落}{34}[34 ms]
+      \end{kkbbars}
+      \kkbvgap
+      \button[primary]{はじめる}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{自分の look を作る}
+  \begin{columns}[T]
+    \begin{column}{432\kkbunit}
+\begin{codeblock}[title=kkbeamer-look-mine.sty, highlight=tex]
+\kkbeamersetup{
+  color = {accent=2CA3A0},
+  font  = {text=sans},
+}
+\kkbNewBox{memo}{
+  colback=accentsoft}
+\end{codeblock}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      \begin{kkbgrid}[raster columns=1]
+        \begin{step}[title=sty を作る]\code{kkbeamer-look-<名前>.sty}\end{step}
+        \begin{step}[title=名前で読む]\code{look=<名前>}\end{step}
+      \end{kkbgrid}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{組んだら検査する}
+  \begin{columns}[T]
+    \begin{column}{480\kkbunit}
+\begin{terminal}[title=zsh]
+> python3 tools/layout-check.py \
+    build/deck.pdf
+page 2: PASS
+page 3: FAIL
+  - gap: 30.0 (step 24)
+\end{terminal}
+    \end{column}
+    \begin{column}{312\kkbunit}
+      \begin{card}[title=数値で直す]
+        余白・揃え・はみ出しを測る。FAIL がなくなるまで直す
+      \end{card}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[kkb={color/scheme=dark, heading={style=statement, eyebrow={\kkbcaps{kkbeamer}}}}]{型を決めて\\中身だけ書く}
+\end{frame}
+
+\end{document}

@@ -4,6 +4,7 @@
 #  2. geometry/paper の各書式で用紙寸法が期待どおりになるかを確かめる
 #  3. 本文中で paper を指定するとエラーになるかを確かめる
 #  4. valign=middle の上下の空きを本文の墨で測るか（ink）を、ページの画像で確かめる
+#  5. フレームオプションの t・c・b・s・kkbmiddle と kkb={…} の順（後に書いたほうが勝つか）
 set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 export TEXINPUTS="$root/tex//:${TEXINPUTS:-}"
@@ -108,6 +109,18 @@ PY
   [[ $(grep -c "^PASS" <<<"$out") -eq 21 ]] || { echo "FAIL expected 21 checks"; fail=1; }
 else
   echo "FAIL build (build/geometry-ink.log)"; fail=1
+fi
+
+echo "== 5. frame options t/c/b/s and kkb={...} (tests/geometry-valign-order.tex)"
+# [t, kkb={…}] でも t が残り、kkb の中の geometry/valign は前に書いた t より勝つ。
+# 本文の上下の空きを、期待するキーを当てた値と比べて log に KKVALIGN で書く
+if bash "$root/tools/build.sh" "$root/tests/geometry-valign-order.tex" >/dev/null; then
+  out=$(grep "^KKVALIGN" "$root/build/geometry-valign-order.log" | sed 's/^KKVALIGN //')
+  echo "$out"
+  grep -q "^FAIL" <<<"$out" && fail=1
+  [[ $(grep -c "^PASS" <<<"$out") -eq 13 ]] || { echo "FAIL expected 13 checks"; fail=1; }
+else
+  echo "FAIL build (build/geometry-valign-order.log)"; fail=1
 fi
 
 [[ $fail -eq 0 ]] && echo "ALL PASS" || echo "SOME FAILED"

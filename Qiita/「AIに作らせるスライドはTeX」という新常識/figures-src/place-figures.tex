@@ -1,0 +1,135 @@
+% 記事の「表紙と章の扉」の図 4 枚（1 枚 1 ページ）。make-figures.sh が組んで PNG にする。
+% 元のページは place-pages.pdf（place-pages.tex を組んだもの）。座標は単位（用紙の幅の 1/960）で、
+% 原点は用紙の左上、y は下へ。寸法の数は kkbeamer-look-ivory.sty の表紙（talk）と章の扉の組み方から。
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{geometry/paper=16:9, look=ivory}
+
+% 矢印の先の大きさ。arrows.meta は先の形を名前で覚えるので、寸法は単位の式でなく値で渡す
+\AtBeginDocument{\edef\tipsize{\the\dimexpr 9\kkbunit\relax}\edef\tipbig{\the\dimexpr 10\kkbunit\relax}}
+\tikzset{
+  canvas/.style = {remember picture, overlay, shift={(current page.north west)}, x=\kkbunit, y=-\kkbunit},
+  pen/.style    = {draw=clay, line width=2\kkbunit},
+  guide/.style  = {pen, dash pattern=on 8\kkbunit off 5\kkbunit},
+  dim/.style    = {pen, {Stealth[length=\tipsize, width=\tipsize]}-{Stealth[length=\tipsize, width=\tipsize]}},
+  note/.style   = {fill=white, rounded corners=6\kkbunit, inner xsep=8\kkbunit, inner ysep=5\kkbunit,
+                   text=accentstrong, font=\sffamily\kkbfontsize{17}[1.35], align=left},
+  head/.style   = {inner sep=0pt, text=ink, font=\sffamily\kkbfontsize{18}[1.35]},
+  sub/.style    = {inner sep=0pt, text=body, font=\sffamily\kkbfontsize{16}[1.35], align=center},
+}
+% 元のページを用紙いっぱいに敷く
+\newcommand\wholepage[1]{\node[anchor=north west, inner sep=0pt] at (0,0)
+  {\includegraphics[page=#1, width=\paperwidth]{place-pages.pdf}};}
+% 章の扉の正方形だけを切り出す（用紙 453.543 × 255.118 bp、1 単位 = 0.472441 bp。
+% 正方形は x 540〜888、y 96〜444 なので、左 540・上 96・右 72・下 96 単位を落とす）
+\newcommand\doorsquare[2]{\includegraphics[page=#1, trim=255.118 45.354 34.016 45.354, clip, width=#2]{place-pages.pdf}}
+
+\begin{document}
+
+% ---------------------------------------------------------------------------
+% 1. 表紙: \titlegraphic の中身をそのまま右に置く
+%    絵は cover.png（443 × 1200）を高さ .8\paperheight = 432 にしたもの → 幅 159.48。
+%    右端は右の余白（888）、上下は用紙の中央（270）→ x 728.52〜888、y 54〜486。
+%    題の幅 = 816 − 159.48 − 48 = 608.52 → x 72〜680.52
+% ---------------------------------------------------------------------------
+\begin{frame}[plain]
+\begin{tikzpicture}[canvas]
+  \wholepage{1}
+  \draw[guide] (728.52,54) rectangle (888,486);
+  \node[note, anchor=north east] at (708,70) {\texttt{\textbackslash titlegraphic} の中身を\\切らずにそのままの大きさで置く};
+  % 上下の中央
+  \draw[pen] (700,270) -- (728.52,270) (888,270) -- (916,270);
+  \node[note, anchor=east] at (696,270) {上下の中央};
+  % 右の余白
+  \draw[dim] (888,150) -- (960,150);
+  \node[note, anchor=north] at (924,158) {72};
+  % 題の幅と間
+  \draw[dim] (72,382) -- (680.52,382);
+  \draw[dim] (680.52,382) -- (728.52,382);
+  \node[note, anchor=north] at (704.5,390) {48};
+  \node[note, anchor=north] at (376.26,394) {題の幅：本文の幅 816 から、絵の幅と 48 を引いた残り};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% 2. 表紙: \kkbcoverimage[round=16, focus=…]{296}{396}{scene} で枠に合わせて切る
+%    scene.png は 1600 × 900。枠を覆う倍率 s = max(296/1600, 396/900) = 0.44 単位/画素。
+%    元の画像の上の枠: 幅 296/s = 672.7 画素、高さ 900 画素（全部）。左端は
+%    X = min(0, max(296 − 1600s, 148 − fx·1600s)) から −X/s 画素。focus の点は枠の中央に来る
+%    （画像が枠を覆う範囲で）。図では元の画像を幅 328 で描く（0.205 単位/画素）
+% ---------------------------------------------------------------------------
+\newcommand\cropview[3]{% #1 focus x, #2 focus y, #3 上端の y
+  \pgfmathsetmacro\cs{max(296/1600, 396/900)}%
+  \pgfmathsetmacro\cX{min(0, max(296 - 1600*\cs, 148 - #1*1600*\cs))}%
+  \pgfmathsetmacro\cY{min(0, max(396 - 900*\cs, 198 - #2*900*\cs))}%
+  \pgfmathsetmacro\cd{328/1600}%
+  \pgfmathsetmacro\fl{72 - \cX/\cs*\cd}%
+  \pgfmathsetmacro\fw{296/\cs*\cd}%
+  \pgfmathsetmacro\fh{396/\cs*\cd}%
+  \pgfmathsetmacro\fb{#3 + 900*\cd + \cY/\cs*\cd}% 枠の下端（y は下へ）
+  \pgfmathsetmacro\fr{16/\cs*\cd}%
+  \node[anchor=north west, inner sep=0pt] at (72,#3) {\includegraphics[width=328\kkbunit]{scene}};
+  \fill[white, opacity=.68, even odd rule] (72,#3) rectangle ++(328,{900*\cd})
+    [rounded corners=\fr\kkbunit] (\fl,\fb) rectangle ++(\fw,-\fh);
+  \draw[line, line width=1\kkbunit] (72,#3) rectangle ++(328,{900*\cd});
+  \draw[pen, rounded corners=\fr\kkbunit] (\fl,\fb) rectangle ++(\fw,-\fh);
+  \fill[clay] ({72 + #1*328}, {#3 + (1-#2)*900*\cd}) circle (5\kkbunit);
+}
+\begin{frame}[plain]
+\begin{tikzpicture}[canvas]
+  \node[head, anchor=north west] at (72,32) {枠を覆う大きさまで拡大・縮小して、はみ出した分を切る。focus の点（{\color{clay}●}）を枠の中央に寄せる};
+  \node[sub, anchor=north] at (236,74) {元の画像（1600 × 900）と枠（296 × 396）};
+  \node[sub, anchor=north] at (724,74) {組み上がった表紙};
+  \foreach \fx/\top/\pg in {.25/108/5, .75/324/6} {
+    \cropview{\fx}{.5}{\top}
+    \node[anchor=north west, inner sep=0pt, draw=line, line width=1\kkbunit] at (560,\top)
+      {\includegraphics[page=\pg, width=328\kkbunit]{place-pages.pdf}};
+    \node[inner sep=0pt, text=accentstrong, font={\ttfamily\kkbfontsize{16}[1.3]}] at (480,\top+70) {focus=\fx/.5};
+    \draw[pen, -{Stealth[length=\tipbig, width=\tipbig]}] (420,\top+96) -- (540,\top+96);
+  }
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% 3. 章の扉: 正方形の位置と、絵を入れる枠
+%    正方形の一辺 = 用紙の高さ 540 − 192 = 348。右端は右の余白（888）、上端は 96 → x 540〜888、y 96〜444。
+%    絵の枠 = 一辺の 74% = 257.52（正方形の中央）→ x 585.24〜842.76、y 141.24〜398.76。
+%    絵があるときの題の幅 = 816 − 348 − 48 = 420 → x 72〜492
+% ---------------------------------------------------------------------------
+\begin{frame}[plain]
+\begin{tikzpicture}[canvas]
+  \wholepage{2}
+  \draw[guide] (585.24,141.24) rectangle (842.76,398.76);
+  \draw[dim] (540,40) -- (888,40);
+  \node[note, anchor=north] at (714,48) {一辺 348（用紙の高さより 192 短い）};
+  \draw[dim] (924,0) -- (924,96);
+  \node[note, anchor=north] at (924,104) {96};
+  \draw[dim] (888,270) -- (960,270);
+  \node[note, anchor=north] at (924,278) {72};
+  \node[note, anchor=north, align=center] at (714,458) {破線の枠（正方形の 74\%）に収まるまで\\縮めて、中央に置く。絵は切らない};
+  \draw[dim] (72,346) -- (492,346);
+  \draw[dim] (492,346) -- (540,346);
+  \node[note, anchor=north] at (516,358) {48};
+  \node[note, anchor=north] at (282,358) {題の幅 420};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% 4. 章の扉: 形の違う絵がどう収まるか（place-pages の 3・2・4 枚目の正方形を切り出して並べる）
+%    3 つの正方形は一辺 240、間 48（72〜888 に収める）。破線は一辺の 74% = 177.6
+% ---------------------------------------------------------------------------
+\begin{frame}[plain]
+\begin{tikzpicture}[canvas]
+  \node[head, anchor=north west] at (72,28) {どの形の絵も切らずに、破線の枠（正方形の 74\%）に収まるまで縮めて中央に置く};
+  \foreach \cx/\pg/\img/\what in {192/3/wide/{横長（1700 × 800）}, 480/2/door-boxes/{正方形に近い（1078 × 928）}, 768/4/cover/{縦長（443 × 1200）}} {
+    \node[inner sep=0pt, draw=linestrong, line width=1\kkbunit, dash pattern=on 4\kkbunit off 3\kkbunit]
+      at (\cx,124) {\includegraphics[width=220\kkbunit, height=104\kkbunit, keepaspectratio]{\img}};
+    \node[sub, anchor=north] at (\cx,188) {\what};
+    \draw[pen, -{Stealth[length=\tipbig, width=\tipbig]}] (\cx,226) -- (\cx,256);
+    \node[anchor=north, inner sep=0pt] at (\cx,272) {\doorsquare{\pg}{240\kkbunit}};
+    \draw[guide] (\cx-88.8,303.2) rectangle (\cx+88.8,480.8);
+  }
+\end{tikzpicture}
+\end{frame}
+
+\end{document}

@@ -105,12 +105,12 @@
 \end{frame}
 
 % 13–14. valign=top は ink に関わらず同じ（本文の箱の上端が title-gap の位置）。
-%        kkb={…} は valign を設定の値に戻すので、t や c はその後ろに書く
+%        t や c は kkb={…} の前にも後にも書ける（tests/geometry-valign-order.tex）
 \begin{frame}[t]{x}
   \rule{0pt}{100bp}Hx\par
   \expectsame{13}{top-ink-true}
 \end{frame}
-\begin{frame}[kkb={geometry/ink=false}, t]{x}
+\begin{frame}[t, kkb={geometry/ink=false}]{x}
   \rule{0pt}{100bp}Hx\par
   \expectsame{13}{top-ink-false}
 \end{frame}

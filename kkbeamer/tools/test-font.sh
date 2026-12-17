@@ -8,6 +8,8 @@
 #     生の fontspec 命令など）を照合する
 #  6. \kkbfontsize{<値>/<行送り>} を TikZ・tblr のオプションの中で使えるか
 #  7. \kkbfontsize に値と行送りをマクロで渡したとき、展開してから読むか
+#  8. font/script=latin で、引用符・ダッシュ・… などを欧文の書体で組むか（ja は luatexja の既定のまま、
+#     1枚だけの kkb={font/script=…}、利用者が自分で書いた \ltjsetparameter を変えないこと）
 set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 export TEXINPUTS="$root/tex//:$root/tests//:${TEXINPUTS:-}"
@@ -173,6 +175,54 @@ if [[ -f "$tmp/font-macro.log" ]]; then
     got=$(awk -v k="$k" '$1=="KKFM" && $2==k{print $3; exit}' "$tmp/font-macro.log")
     [[ "$got" == "10/10.0pt" ]] && echo "PASS macro $k: $got" || { echo "FAIL macro $k: $got (expected 10/10.0pt)"; fail=1; }
   done
+fi
+
+echo "== 8. font/script: which characters luatexja sets as Japanese"
+# script=latin では、引用符・ダッシュ・…・•・€ を欧文の書体で組み、和文の書体を使わない。
+# かな・漢字は和文の書体のまま。script=ja（既定）は luatexja の既定のまま（これらを和文の書体で組む）
+punct="Claude’s “quotes” — dash – en … ellipsis • € ™"
+mkdoc script-latin "\\kkbeamersetup{font/script=latin}" "$punct" \
+  && check_fonts script-latin "SourceSans3-Regular" "HaranoAjiGothic-Regular" \
+  || { echo "FAIL script-latin: build error"; fail=1; }
+mkdoc script-latin-ja "\\kkbeamersetup{font/script=latin}" "$punct 和文の語" \
+  && check_fonts script-latin-ja "SourceSans3-Regular HaranoAjiGothic-Regular" "" \
+  || { echo "FAIL script-latin-ja: build error"; fail=1; }
+mkdoc script-ja "" "$punct" \
+  && check_fonts script-ja "SourceSans3-Regular HaranoAjiGothic-Regular" "" \
+  || { echo "FAIL script-ja: build error"; fail=1; }
+# 1枚だけ latin（kkb={font/script=latin}）にして、次の枚で ja に戻るか。ページごとの書体で見る
+printf '%s\n' "\\documentclass{beamer}" "\\usepackage{kkbeamer}" "\\begin{document}" \
+  "\\begin{frame}[kkb={font/script=latin}]$punct\\end{frame}" \
+  "\\begin{frame}$punct\\end{frame}" \
+  "\\kkbeamersetup{font/script=latin}" \
+  "\\begin{frame}$punct\\end{frame}" \
+  "\\begin{frame}[kkb={font/size=22}]$punct\\end{frame}" \
+  "\\end{document}" > "$tmp/font-script-frame.tex"
+if (cd "$tmp" && lualatex -interaction=nonstopmode -halt-on-error font-script-frame.tex >/dev/null 2>&1); then
+  for spec in "1:latin" "2:ja" "3:latin" "4:latin"; do
+    p=${spec%%:*}; want=${spec#*:}
+    got=$(pdffonts -f "$p" -l "$p" "$tmp/font-script-frame.pdf" | tail -n +3 | grep -c "HaranoAjiGothic")
+    if [[ "$want" == latin && "$got" == 0 ]] || [[ "$want" == ja && "$got" != 0 ]]; then
+      echo "PASS script per frame: page $p is $want"
+    else
+      echo "FAIL script per frame: page $p should be $want (HaranoAjiGothic on the page: $got)"; fail=1
+    fi
+  done
+else
+  echo "FAIL script-frame: build error ($tmp/font-script-frame.log)"; fail=1
+fi
+# 利用者が自分で書いた \ltjsetparameter{jacharrange=…} は、script を書かない \kkbeamersetup では変えない
+mkdoc script-raw "\\ltjsetparameter{jacharrange={-9}}\\kkbeamersetup{font/size=22}" "Claude’s “quotes” — x" \
+  && check_fonts script-raw "SourceSans3-Regular" "HaranoAjiGothic-Regular" \
+  || { echo "FAIL script-raw: build error"; fail=1; }
+check_error script-value "\\kkbeamersetup{font/script=greek}" "x" "font/script"
+# ja に戻しても字が出ない（プリアンブルで戻すと Missing \begin{document} で止まる、本文で戻すと字が出る）
+mkdoc script-back "\\kkbeamersetup{font/script=latin}\\kkbeamersetup{font/script=ja}" "Claude’s x\\kkbeamersetup{font/script=latin}\\kkbeamersetup{font/script=ja}" \
+  && check_fonts script-back "SourceSans3-Regular HaranoAjiGothic-Regular" "" \
+  || { echo "FAIL script-back: build error ($tmp/font-script-back.log)"; fail=1; }
+if [[ -f "$tmp/font-script-back.pdf" ]]; then
+  got=$(pdftotext "$tmp/font-script-back.pdf" - | tr -d ' \n\f')
+  [[ "$got" == "Claude’sx" ]] && echo "PASS script-back: no stray text" || { echo "FAIL script-back: text '$got'"; fail=1; }
 fi
 
 [[ $fail -eq 0 ]] && echo "ALL PASS" || echo "SOME FAILED"

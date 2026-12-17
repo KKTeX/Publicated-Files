@@ -25,6 +25,7 @@
     math   = Fira Math,                  % unicode-math の数式フォント
     size   = 22,                         % \normalsize（単位）
     scale  = 1.2,                        % \large 以上は 1.2 倍ずつ
+    script = ja,                         % ja / latin（欧文が主のスライド）
   },
   color = {
     palette = texconf2026,               % default / texconf2026 / kkbookmaker / 自分の配色
@@ -36,7 +37,7 @@
 
 ## 必要なもの
 
-- LuaLaTeX（TeX Live 2026 で確かめている）。使うパッケージ（luatexja、tcolorbox、tabularray、pgfplots、KKluaverb など）は、どれも TeX Live に入っている
+- LuaLaTeX（TeX Live 2026 で確かめている）。使うパッケージ（luatexja、tcolorbox、tabularray、pgfplots、KKluaverb、luwa-ul など）は、どれも TeX Live に入っている
 - 書体: 既定の `font/preset=source` は、TeX Live に入っている書体（Source 系と原ノ味）だけを使う。`look=ivory` と `font/preset=texconf2026` は、TeX Live にない次の2つを OS に入れておく。どちらも Google Fonts で配られている（SIL Open Font License）
   - [Instrument Sans](https://fonts.google.com/specimen/Instrument+Sans)
   - [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP)
@@ -52,11 +53,12 @@
 
 | 文書 | 中身 |
 |---|---|
-| `examples/ivory-demo.tex` | look=ivory の見本（19 枚。表紙・章の扉・見出しの型・箱・表・グラフ・コード） |
-| `examples/texconf2026/` | TeXConf 2026 の発表（64 枚）を look=ivory で組み直した作例。組み方は中の README |
+| `examples/guide.tex` | kkbeamer と look=ivory の使い方を、ivory で組んだスライド（34 枚）。書き方のページは、左にコード、右にその組み上がり |
+| `examples/guide-en.tex` | guide の英語版（34 枚。同じページを同じ順に組む。look=ivory に `font={script=latin}`） |
 
 ```sh
-bash tools/build.sh --render examples/ivory-demo.tex
+bash tools/build.sh --render examples/guide.tex
+bash tools/build.sh --render examples/guide-en.tex   # 英語版
 ```
 
 ## フォント（`font`）
@@ -134,6 +136,27 @@ fontspec・luatexja-fontspec の命令（`\newfontfamily`、`\newjfontfamily`、
 
 TikZ の `\node[…]` や tblr の `Q[…]` のように、オプションの中では `]` を書くとオプションがそこで閉じてしまう。行送りは `/` で区切って `\kkbfontsize{<値>/<行送り倍率>}` とも書けるので、そちらを使う。TikZ には、`font` の後ろに大きさを足すキー `kkb font size=<値>/<行送り倍率>` もある（`font=` を後に書くと中身ごと入れ替わるので、`font` の後に書く）。
 
+### 主な文字（どこでも書ける）
+
+欧文だけのスライドや、欧文が主で和文が少し混ざるスライドは、`script=latin` と書く。書き方と検査は和文のスライドと同じ。
+
+```latex
+\kkbeamersetup{font={script=latin}}                    % 文書全体
+\begin{frame}[kkb={font/script=ja}]{日本語のページ}     % 1枚だけ和文に戻す
+```
+
+| キー | 中身 |
+|---|---|
+| `script` | `ja`（既定）/ `latin`。luatexja が和文の字として組む範囲を決める |
+
+- luatexja は既定で、’ “ ” — – … • などの記号と、ギリシャ文字・キリル文字・矢印・€・™ を和文の字として組む。英文に Unicode の引用符を書くと、「Claude’ s」のように和文の書体で組まれ、和欧文間の空きが入る。`latin` では、和文として組む字を CJK の字（かな・漢字・全角の記号。luatexja の文字範囲 6・7）だけにする。文中の和文の語は、そのまま和文の書体で組まれる。
+- `latin` では記号も欧文の書体で組むので、欧文の書体に無い字は出ない（ログに Missing character が出る。ivory の Heuristica と Instrument Sans には ⇒ ≤ ≥ ✓ ★ ● やギリシャ文字が無い）。数式（`$\Rightarrow$`）か、字のある書体で書く。
+- `ja` に戻すと、kkbeamer を読んだときの luatexja の状態に戻す。kkbeamer が `\ltjsetparameter{jacharrange=…}` を入れ直すのは `script` が変わったときだけなので、自分で書いた `\ltjsetparameter{jacharrange=…}` は、次に `script` を変えるまで残る。
+- 見出しの `balance=auto`（既定）も `script` を見て、欧文の題の行の長さをそろえる（「見出し」の節）。
+- 行末の揃え: beamer はフレームの本文と段組を左寄せ（`\raggedright`）で組むので、欧文でも行末はそろえず、語の途中でも切らない（1行より長い語だけは切れる）。箱の中は箱の `halign` に従う（ivory の箱は左寄せ）。`minipage` と `\parbox` の中は LaTeX のとおり両端揃えなので、左寄せにするなら中で `\raggedright` と書く。
+- 行送りと文字サイズの段は、字の種類で分けない。英語のサイトの本文の行送りは 1.5〜1.6 で、既定の `leading=1.5` も ivory の 1.55 もその中にある。
+- 欧文だけの文書でも luatexja は読む。読む時間は組む時間の 15% ほど（約 0.5 秒）で、読まないと `\setmainjfont` などを直接書けなくなるため。
+
 ```latex
 \node[font=\sffamily\kkbfontsize{20/1.2}] {…};            % \kkbfontsize{20}[1.2] と同じ
 \node[font=\sffamily\bfseries, kkb font size=20/1.2] {…};
@@ -196,6 +219,12 @@ beamer の本文の文字と地のほかは、beamer の色（`frametitle`、`st
 - `heading` のキーを一度でも書くと、frametitle テンプレートが kkb のものに替わる。後から自分で `\setbeamertemplate{frametitle}{...}` を書けばそちらが勝つ。
 - `phrase-break = true`（既定）で、和文のタイトルを文節の切れ目でだけ折り返す（「ベンチマー｜ク」のような切れ方をしない）。箱の題と中身も既定で同じ（箱のキー `phrase break=false` で切る）。本文でも `\kkbphrasebreak` / `\kkbnophrasebreak` で切り替えられる。文節は字の種類の切り替わりで推定する（辞書は使わない）。漢字＋送り仮名1字＋漢字（「差し替える」「送り出す」「読み方」）は1語として扱う。
 - `max-lines = 1` と書くと、タイトルが2行以上になったページをログで警告する（見出しを短く1行に保つための確認）。
+- `balance = auto | true | false`: 2行以上になった題と副題の行の長さをそろえる（CSS の `text-wrap: balance` と同じ）。行の数は変えず、同じ行の数に収まるいちばん狭い幅で組み直す。`auto`（既定）は `font/script=latin` のときだけそろえる（和文は文節の切れ目で折り返すので、既定ではそろえない）。`\\` で決めた改行と小見出しはそのまま。
+
+  ```text
+  balance=false: Where does decoration end    balance=true: Where does decoration
+                 and layout begin?                          end and layout begin?
+  ```
 - 飾りの中では `\kkbheadingifeyebrow{有}{無}`、`\kkbheadingifsubtitle{有}{無}`、`\kkbheadingifmeta{有}{無}` で部品の有無を分けられる。章番号は `\kkbsectionnumber`、章のラベルは `\kkbsectionlabel`（章番号と章の題。`\section[短い題]{長い題}` と書いた章では短い題を出す）。
 
 ## 箱（`box`）
@@ -203,14 +232,14 @@ beamer の本文の文字と地のほかは、beamer の色（`frametitle`、`st
 テキストボックスは tcolorbox のスタイルに名前を付けた「型」。形も飾りも tcolorbox のキーで書く。
 
 ```latex
-\kkbNewBox{note}{colback=panel, colframe=line, arc=8\kkbunit}     % 環境 note を作る
-\begin{note}[title=補足] … \end{note}                             % 1回だけキーを足すのも可
-\kkbNewInlineBox{\tag}{colback=chip, arc=10\kkbunit}                % 行の中の箱 \tag{…}
-\begin{kkbgrid}[raster columns=3] \begin{note}…\end{note} … \end{kkbgrid}   % 高さを揃えて並べる
-\kkbeamersetup{box = {base = {arc=0pt}, note = {colback=accentsoft}}}   % 土台・型にキーを足す
+\kkbNewBox{memo}{colback=panel, colframe=line, arc=8\kkbunit}     % 環境 memo を作る
+\begin{memo}[title=補足] … \end{memo}                             % 1回だけキーを足すのも可
+\kkbNewInlineBox{\pill}{colback=accentsoft, arc=10\kkbunit}          % 行の中の箱 \pill{…}
+\begin{kkbgrid}[raster columns=3] \begin{memo}…\end{memo} … \end{kkbgrid}   % 高さを揃えて並べる
+\kkbeamersetup{box = {base = {arc=0pt}, memo = {colback=accentsoft}}}   % 土台・型にキーを足す
 ```
 
-`\begin{tcolorbox}[kkb note]` のように、型を tcolorbox のスタイルとしても使える。tcolorbox の命令はそのまま書いてよい。
+`\begin{tcolorbox}[kkb memo]` のように、型を tcolorbox のスタイルとしても使える。tcolorbox の命令はそのまま書いてよい。
 
 箱の題と中身は、見出しと同じく和文を文節の切れ目でだけ折り返す（土台 `kkb box` の `phrase break`。既定 true）。両端揃えの箱で字の間が広がるときは `phrase break=false` にする（`\kkbeamersetup{box={base={phrase break=false}}}` ですべての箱）。
 
@@ -289,59 +318,342 @@ beamer の本文の文字と地のほかは、beamer の色（`frametitle`、`st
 |---|---|
 | `ivory` | anthropic.com / claude.com の見た目に寄せた非公式の作例。Anthropic とは関係がなく、ロゴやマークは使っていない。書体は公開されている近いものに置き換えた |
 
-`ivory` の主な部品（詳しくは `tex/kkbeamer-look-ivory.sty` の冒頭）:
+### 自分の look を作る
 
-- 書体: 明朝主体。見出し・本文・箱の文章は Heuristica と原ノ味明朝（= Noto Serif JP。見出しは Medium）、チップ・表・グラフは Instrument Sans と Noto Sans JP（和文の太字は Medium）。ゴシック主体にするなら `\kkbeamersetup{font={text=sans}}`
-- 見出しのスタイル: `ivory`（章ナビ + セリフ）、`ivory-title`（章ナビを省いたセリフの見出し。図の多いページ）、`ivory-sans`（サンセリフの題 + 右のメタ欄）、`ivory-bar`（罫線で挟んだ帯）、`lede`（宣言文。`\lead{…}` の部分だけサンセリフ。和文は Noto Sans JP Regular）、`statement`（黒地の扉と地平線）
-  - 見出しが1行に収まらなければ、字を一段下げる（`\kkbeamersetup{ivory={title-size=auto}}` が既定。`title-size=<数>` で大きさを決める）
-  - 章ナビ・フッターは短い題、章の扉は長い題を出す（`\section[短い題]{長い題}`。beamer の慣習どおり）
-- 箱: `card`、`tile`、`step`、`callout`、`aside`、`quotebox`、`blockquote`、`panel`、`datacard`、`codeblock`、`terminal`、`window`、`bubble`、`reply`
-- 行内の部品: `\chip`、`\code`、`\badge`、`\button[primary]`、`\marker`（黄の塗りと太字。`\marker[accentsoft]{…}` で色を選ぶ）、`\kkbmeta{分類}{日付}`、`\kkbrow{左}{右}`、`\prompt{…}`
-- そのほか: `\kkblabelbar`、`\kkbcaption`（番号の欄なしは `\kkbcaption*{題}{説明}`）、`\kkbagenda`（罫線で区切った番号と章題）、表 `kkbtable`（格子）と `kkbdata`（行の罫線。見出しの行がない表は `head=false`）、フッター
-- 段階の表示 `\kkbstages{<今の番号>}{<項目>, <項目>, …}`: 章ナビと同じ見た目で項目を並べ、今の項目に印を付ける。見出しの小見出しの行に置く
+look は普通の sty で、kkbeamer の命令と beamer のテンプレートを書き並べたもの。`kkbeamer-look-<名前>.sty` を原稿と同じフォルダ（か TEXINPUTS の通った場所）に置けば、`\kkbeamersetup{look=<名前>}` で読める。
+
+1. 色の組を `\kkbNewColorPalette` で決める。白地（`light`）と黒地（`dark`）で役割の色を分けて書き、どちらの地でも同じ色は外に書く
+2. 寸法・書体・配色を `\kkbeamersetup` で決める
+3. 見出しのスタイルを `\kkbNewHeadingStyle` で作り、`heading/style` で既定にする（飾りが要れば `\kkbNewHeadingDecoration`）
+4. 箱の型を `\kkbNewBox`（コードの箱は `\kkbNewCodeBox`、行の中の札は `\kkbNewInlineBox`）で作る。名前は beamer や他のパッケージとぶつからないものにする（`note` は beamer の `\note` とぶつかる）
+5. フッター・箇条書き・表紙・章の扉は beamer の `\setbeamertemplate` で書く
+
+```latex
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{kkbeamer-look-mint}[2026/12/18 v0.1.0 my look]
+\RequirePackage{kkbeamer}
+
+\kkbNewColorPalette{mint}{
+  mint = 3EB489,
+  light = { ink = 1A1A1A, surface = FFFFFF, panel = F2F7F5, line = D5E2DD,
+            accent = 3EB489, accentstrong = 1F7A5A, accentsoft = D8F0E7 },
+  dark  = { ink = F2F7F5, surface = 10201B, panel = 18302A, line = 2E4A42,
+            accent = 6FD3AE, accentstrong = 9BE5C9, accentsoft = 1F4A3C },
+}
+\kkbeamersetup{
+  geometry = { margin = 64 },
+  font  = { preset = source, size = 24 },
+  color = { palette = mint },
+}
+\kkbNewHeadingStyle{mint}{
+  layout = left, decorations = {underline}, max-lines = 1,
+  title-font = \sffamily\bfseries\kkbfontsize{40}[1.2], title-color = ink,
+}
+\kkbeamersetup{heading/style = mint}
+\kkbNewBox{memo}{
+  boxrule = 0pt, arc = 12\kkbunit, colback = panel,
+  left = 24\kkbunit, right = 24\kkbunit, top = 20\kkbunit, bottom = 20\kkbunit,
+  fonttitle = \sffamily\bfseries, coltitle = accentstrong,
+}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{\hfill{\color{accentstrong}\insertframenumber}\hspace{64\kkbunit}\vspace{24\kkbunit}}
+\endinput
+```
+
+- 寸法は `\kkbunit`（用紙の幅の 1/960）の倍数で書くと、用紙の大きさを替えても比が崩れない
+- 色は役割の名前（`ink`・`panel`・`accentstrong` など）で書くと、`scheme=dark` や1枚ごとの `kkb={color={…}}` にそのまま従う
+- 利用者が後から書いた `\kkbeamersetup` や `\setbeamertemplate` が勝つので、look には既定だけを書く
+- 大きな look の書き方は `tex/kkbeamer-look-ivory.sty` が手本になる
+
+## `look=ivory` の部品
+
+`ivory` の部品の一覧。寸法の数はすべて単位（用紙の幅の 1/960）。sty の冒頭と各定義の前のコメントに、値の出典を書いてある。
+
+### ivory が決める設定
+
+ivory を読むと、次の設定が入る。どれも後から `\kkbeamersetup` で上書きできる。
+
+| モジュール | 値 |
+|---|---|
+| `geometry` | `margin=72, head=48, foot=56, title-gap=40, valign=middle` |
+| `font` | `text=serif, size=24, leading=1.55`。書体は下の「書体」 |
+| `color` | `palette=ivory` |
+| `heading` | `style=ivory` |
+| `box` | 箱の前後と並べた箱の間を `\kkbgap`（24）、絵の大きさ `icon size=104`、絵と中身の間 `icon gap=\kkbgap` |
+
+ivory 自身の設定は `\kkbeamersetup{ivory={…}}` に書く。
+
+| キー | 既定 | 意味 |
+|---|---|---|
+| `title-size` | `auto` | 見出しの題の大きさ。`auto` は1行に収まらなければ一段下げる（`ivory` 系 44 → 36、`ivory-sans` 46 → 38）。数を書けばその大きさに決める |
+
+### 書体
+
+明朝主体。見出し・本文・箱の文章は Heuristica と原ノ味明朝（= Noto Serif JP。見出しは Medium）、チップ・表・グラフは Instrument Sans（字幅 1.06 倍）と Noto Sans JP（和文の太字は Medium）、コードは JetBrains Mono、数式は Latin Modern Math（TeX 本来の数式の字）。Instrument Sans は TeX Live にないので別途インストールが要る。ゴシック主体にするなら `\kkbeamersetup{font={text=sans}}`
+| 太さの名前（`\kkbweight{…}`） | sans | serif |
+|---|---|---|
+| `medium` | Medium | 欧文 Regular、和文 Medium（見出し） |
+| `heavy` | Bold | — |
+| `lead` | Regular（`\lead{…}` と `ivory-sans` の題） | — |
+
+欧文のスライドは `\kkbeamersetup{look=ivory, font={script=latin}}`。書体・見出しの大きさ・行送りは和文のスライドと同じ。見本は `examples/guide-en.tex`（guide の英語版）。題は文頭と固有名詞だけを大文字にし（sentence case）、終わりにピリオドを付けない。
+
+### 色の名前
+
+役割の色（`ink`・`accent` など、「色」の節）に加えて、ivory は次の名前を持つ。どれも `color={<名前>=<値>}` で替えられる（`kkb={color={…}}` なら1枚だけ）。
+
+| 名前 | 値（白地） | 使うところ |
+|---|---|---|
+| `slatedark` `slatemedium` `slatelight` `clouddark` `cloudmedium` `cloudlight` `ivorylight` `ivorymedium` `ivorydark` | 141413 3D3D3A 5E5D59 87867F B0AEA5 D1CFC5 FAF9F5 F0EEE6 E8E6DC | サイトの灰と地の色見本 |
+| `clay` `claydeep` `kraft` `manilla` `oat` `peach` `olive` `sky` `plum` `fig` `mineral` `heather` `cactus` `matcha` `orchid` `coral` `poppy` `pencil` | D97757 C6613F D4A27F EBDBBC E3DACC EBC9B7 788C5D 6A9BCC 827DBD C46686 629987 CBCADB BCD1CA CED6BF E5CADA EBCECE DE6262 F0AC54 | サイトの色見本。章の扉の正方形の色などに名前で使う |
+| `coverbg` | BCD1CA | 表紙 `talk` の地。黒地の設定でも変わらないので、`scheme=dark` で使うなら暗い色にする |
+| `herobg` `herofg` | 0D0C0B F2EDE4 | 表紙 `hero` と `statement` の地と字 |
+| `horizonsky` `horizonblue` `horizonpale` `horizonglow` `horizonlimb` `horizonground` | | 地平線の弧 |
+| `appbg` `appside` `appline` `appdot` `appink` `appbody` `appmuted` | | `window`・`bubble`・`reply` |
+| `marker` `markerink` | FBDB63 141413 | `\marker` の塗りと字 |
+| `onaccent` | 141413 | clay の地に載せる字（`kkb fig hero`） |
+| `paper` `paperink` | FFFFFF 141413 | 黒地の範囲でも白く描く紙と、その上の字 |
+| `codeink` `codekeyword` `codefunction` `codeprompt` | 4D4D4C 7A4A9A 3766A3 clay | `codeblock` の字と色付け |
+| `termbg` `termband` `termrule` `termfg` `termtext` `termdot` | 141413 30302E 262624 FAF9F5 B0AEA5 87867F | `terminal` |
+| `benchwin` `benchrival` | clay!25!surface F0EEE6 | `kkbbench` の `\win`・`\rival` |
+| `figline` `figbox` `chartaxis` `chartgrid` `chartorange` `chartblue` `chartgray` | 9C9A92 FFFFFF C2C0B6 DEDCD1 EB6834 4A90E2 9C9A93 | 図とグラフ |
+
+強調は2色。`accent`（clay。字は `accentstrong` = B3583A、面は `accentsoft`）と、対比の `info`（sky。字は `infostrong`、面は `infosoft`）。アクセントは `color={accent=29AEA7, accentstrong=10706B, accentsoft=C7F1EF, clay=29AEA7}` の1行でティールにできる。
+
+### 見出しのスタイル
+
+`\kkbeamersetup{heading/style=<名前>}`（文書全体）か `kkb={heading/style=<名前>}`（1枚）で選ぶ。題は1行（`lede`・`statement` は2行）まで。
+
+| スタイル | 中身 | 題の字 |
+|---|---|---|
+| `ivory`（既定） | 小見出しの行に章ナビ（今の章の番号と短い題）、その上に本文の幅の罫線（飾り `navrule`）。副題 | Serif Medium 44（2行になるなら 36） |
+| `ivory-title` | `ivory` から章ナビと罫線を省く。図の多いページで本文を約 60 広く使う | `ivory` と同じ |
+| `ivory-sans` | サンセリフの題と、右に罫線付きのメタ欄（飾り `metalist`。`heading/meta=…` の中身を出す）。見出しの高さ 104 | Sans Regular 46（38） |
+| `ivory-bar` | 小見出しを上下の罫線で挟んだ帯（飾り `labelbar`）。帯の右端に日付などを入れるときは小見出しに `\kkbivorybar` | `ivory` と同じ |
+| `lede` | 宣言文。`\lead{…}` の部分だけサンセリフ（和文は Noto Sans JP Regular） | Serif Medium 56 |
+| `statement` | 黒地の扉。中央に大きな題、下に地平線（飾り `horizon`） | Serif Medium 62、字は `herofg` |
+
+- 章ナビ・フッターは短い題、章の扉は長い題を出す（`\section[短い題]{長い題}`。beamer の慣習どおり）
+- 段階の表示 `\kkbstages{<今の番号>}{<項目>, <項目>, …}`: 章ナビと同じ見た目で項目を並べ、今の項目に印を付ける。小見出しの行に置く。項目の間は 36。項目に `,` を含むときは `{ }` で囲む。今の番号を 0 にすれば全部灰色
 
   ```latex
   \begin{frame}[kkb={heading/eyebrow=\kkbstages{2}{振り分け, 重ねる, 答え合わせ}}]{…}
   ```
-- 比較の横棒 `kkbbars`: 項目の名前を棒の上に、値を棒の右に置く。主役は `[hero]`（clay）、ほかの色は `[color=<色名>]`。環境のキーは `width`（図の幅）、`bar`（棒の太さ、既定 30）、`gap`（棒の下から次の名前まで、既定 24）
 
-  ```latex
-  \begin{kkbbars}[width=300]
-    \kkbbar{フルコンパイル}{1300}[約 1.3 s]
-    \kkbbar[hero]{このエンジン}{34}[約 34 ms]
-  \end{kkbbars}
-  ```
-- 空き `\kkbvgap[<倍>]`: 段落を終えて `\kkbgap` の倍数だけ縦にあける（既定 1 倍）。行送りの補いを足さないので、空きが刻みどおりになる
-- ベンチマーク表 `kkbbench`（X の発表画像の型）: 横罫だけ、主役の列を clay の細い線の角丸で囲み、塗るのは主役が勝ったセル（`\win`）だけ。競合が勝ったセルは `\rival`
+### 箱
 
-  ```latex
-  \begin{kkbbench}[hero=2, head=.34]
-    方法 & 段落ごと & 全部 \\  1文字の修正 & \win 34 ms & 1.3 s \\
-  \end{kkbbench}
-  ```
-- 図とグラフのスタイル（図は tikzify で起こす）: TikZ の `kkb fig box` / `kkb fig hero`（clay の地に黒い破線の枠。自分のスタイルの前に書いても後に書いても、寸法と書体は残る）/ `kkb fig arrow`、pgfplots の `kkb chart`（軸は左と下だけ、横の目盛線、刻みなし）と `kkb series=<色>`、線の右端の系列名 `\kkbendlabel{名前}`
-- 表紙は2型: `hero`（既定。黒地と地平線）と `talk`（`\setbeamertemplate{title page}[talk]`。地 `coverbg` に左寄せのセリフの題、右に `\titlegraphic` の絵）。`\begin{frame}[plain]\titlepage\end{frame}` と書く。表紙と章の扉は用紙の大きさの絵なので、フレームの縦位置（`[t]`・`[c]`・`[b]`、既定の `valign=middle`）によらず用紙の上端から組まれる
-- 章の扉 `\sectionpage`: 右に色の正方形に入れた挿絵、番号は正方形の上端、題は正方形の上下の中央（挿絵がなくても題は用紙の上下の中央）。挿絵は `\kkbsectionart[<地の色>]{<画像>}` で次の章に付ける
-  - `[ ]` にはキーも書ける: `\kkbsectionart[color=sky, title={扉だけの題}, title-width=480]{<画像>}`
-  - 題は和文を文節の切れ目でだけ折り返し、欧文の語の途中では切らない。2 行に収まるまで字を 64 → 56 → 48 と下げる
-- 絵を主にしたページ `kkbphotopage` と、枠を覆うように絵を敷く `\kkbcoverimage[round=<角丸>, focus=<x>/<y>]{<幅>}{<高さ>}{<画像>}`。型は `layout=full|split|band|center`（全面・左右の片側・上の帯・全面で下の中央に題）。キーは `focus`・`side`・`ratio`・`height`・`width`・`color`・`size`・`kkb`。写真に限らず、生成したイラストを主にしたページにも使える（`tests/ivory-photopage.tex`）
+どれも `\kkbNewBox` の型なので、box モジュールのキー（`title=`、`icon=` など。「箱」の節）と tcolorbox のキーをそのまま書ける。中に置く順の目安と既定の寸法は次のとおり。
 
-  ```latex
-  \begin{kkbphotopage}[layout=split, side=right]{images/fern}{どうやって\\実現したの？}
-  \end{kkbphotopage}
-  ```
-- コードの箱 `codeblock`・`terminal`: 題を書かなければ上の帯を出さない。行番号の欄・行の印（`mark lines`）・和欧間の空き・はみ出しの警告は code モジュールのもの（「コードの枠」の節）
-- 書体: Instrument Sans（字幅 1.06 倍）、Heuristica、JetBrains Mono、Noto Sans JP、Latin Modern Math（TeX 本来の数式の字）。Instrument Sans は TeX Live にないので別途インストールが要る
-- 色の役割: 強調は2色。accent（clay。字は `accentstrong` = B3583A、面は `accentsoft`）と、対比の `info`（sky。字は `infostrong`、面は `infosoft`）。`paper` と `paperink` は黒地の範囲でも白い紙とその字、`onaccent` は clay の地に載せる字
-- アクセントはサイトと同じ clay。`color={accent=29AEA7, accentstrong=10706B, accentsoft=C7F1EF, clay=29AEA7}` の1行でティールにできる
+| 箱 | 見た目 | 題 | 内余白（左右 / 上 / 下） | 本文の字 |
+|---|---|---|---|---|
+| `card` | 地 `panel`、角丸 16、枠なし | Sans 太字 27 | 32 / 33 / 32 | Serif 20、`body` |
+| `tile` | 上に罫線だけ | Sans 太字 27 | 0 / 20 / 4 | Serif 20 |
+| `step` | 上に罫線、頭に番号「01」（フレームごとに数え直す） | Serif Medium 30 | 0 / 24 / 0 | Serif 20 |
+| `callout` | 地 `panel`、枠 `chip`、角丸 16 | Sans 太字 22 | 32 / 31 / 30 | Serif 20 |
+| `aside` | 上に罫線、太字の題を本文に続けて組む | 太字 20（本文に続ける） | 0 / 16 / 4 | Serif 20 |
+| `quotebox` | 推薦文。枠 `line`、角丸 4、題の下に罫線、「“」をぶら下げる | Sans 太字 20 | 28 / 30 / 28 | Serif 24、`ink` |
+| `blockquote` | 左に罫線だけ | — | 左 22 / 4 / 4 | Serif 24 |
+| `panel` | 図の枠。枠 `line`、角丸 4。下に `\kkbcaption` | Sans 太字 20 | 28 / 29 / 28 | Sans 18 |
+| `datacard` | 地 `chip`、角丸 16。中に `kkbdata` | — | 28 / 16 / 14 | Sans 20 |
+| `window` | アプリの窓。白、角丸 14、影、頭の帯に丸 3つと中央の題 | 帯の中央（Sans 16、`appmuted`） | 22 / 19 / 18 | Sans 20 |
+| `bubble` | 自分の発言。右寄せ、幅 .72、地 `ivorymedium` | — | 18 / 12.5 / 11 | Sans 20 |
+| `reply` | 返事。面なし | — | 0 / 2 / 2 | Serif 22 |
+| `codeblock` | コード。外枠 `panel`、枠 `line`、角丸 12、頭の帯に題（ファイル名） | 帯の左（Mono 16）。書かなければ帯なし | 28 / 26 / 24 | Mono 18 |
+| `terminal` | 端末。地 `termbg`、角丸 16、頭の帯に丸 3つと中央の題。`highlight=shell` が既定 | 帯の中央（Mono 15） | 34 / 33 / 30 | Mono 18 |
+
+箱に足せるキー:
+
+| キー | 箱 | 意味 |
+|---|---|---|
+| `meta={分類}{日付}` | `card`・`tile` | 題の上にメタ行（「···」分類 日付） |
+| `source={名前}{肩書き}` | `quotebox` | 本文の下に出典の2行 |
+| `primary` | `\button` | 墨の地のボタン（既定は淡い地の secondary） |
+
+`codeblock`・`terminal` の中身は KKluaverb で書いたとおりに組む（`\begin{codeblock}[title=…]` と `\end{codeblock}` は単独の行）。行番号の欄・行の印（`mark lines={1-3/accent}`）・色付け（`highlight=tex|shell`）・和欧間の空き・はみ出しの警告は code モジュールのもの（「コードの枠」の節）。
+
+### 行の中の部品
+
+| 書き方 | 中身 |
+|---|---|
+| `\chip{字}` | 全丸の札。地 `chip`、Sans 18 |
+| `\code{字}` | 行の中のコード。Mono（本文の 0.84 倍）、地 `chip`、枠 `line` |
+| `\badge{NEW}` | 「NEW」の札。地 `ink`、字 `surface`、Sans Medium 14、字間を広げる |
+| `\button{字}`、`\button[primary]{字}` | ボタン。字の後に → を付ける |
+| `\marker{語}`、`\marker[<色名>]{語}` | 語の強調。黄（`marker`）の塗りと太字。塗りは luwa-ul の `\thickHighLightAuto`（高さ 1.15 字）で、和文でも行をまたいで塗れる。luwa-ul の `\underLineKK`・`\namiKK`・`\tenKK`・`\thinHighLight` なども、そのまま使える |
+| `\lead{字}` | その部分だけサンセリフ（`lede` の見出しの導入） |
+| `\kkbcaps[<字間>]{字}` | 字間を広げた大文字（既定の字間 12） |
+| `\kkbtwodigits{<数>}` | 2桁の番号（`7` → `07`） |
+| `\kkbmeta{分類}{日付}` | メタ行（「···」の札、分類、日付。Sans 18、`muted`） |
+| `\prompt{入力}` | `terminal` の入力行（clay の「>」と入力） |
+
+### 段落の部品
+
+| 書き方 | 中身 |
+|---|---|
+| `\kkbrow{左}{右}` | 罫線付きの行。左に項目、右に値（カードの明細） |
+| `\kkblabelbar{題}[右の字]` | 本文の幅の罫線で挟んだ帯。右の字は省ける |
+| `\kkbcaption{番号}{題}{説明}` | 図の説明。左に「FIGURE 番号」の欄、28 あけて太字の題と説明。図との間は 24 |
+| `\kkbcaption*{題}{説明}` | 番号の欄なし（説明は幅 .85 まで） |
+| `\kkbagenda[<幅>]{項目, 項目, …}` | 目次。罫線で区切った行に、等幅の番号とセリフの章題（既定の幅 `\linewidth`） |
+| `\kkbvgap[<倍>]` | 段落を終えて `\kkbgap` の倍数だけ縦にあける（既定 1 倍）。行送りの補いを足さないので、空きが刻みどおりになる |
+| `\kkbgap` | 余白の刻み（24）の長さ。オブジェクトの間はこれだけを使う |
+
+### 表
+
+| 環境 | 中身 |
+|---|---|
+| `kkbtable` | 格子の表（tabularray）。全セルに `line` の線、1行目は地 `panel` の太字、Sans 18 |
+| `kkbdata` | 行の罫線の表（tabularray。`datacard` の中に置く）。1行目は見出し（`body` の太字 18）、ほかは Sans 20。見出しの行がない表は `head=false` |
+| `kkbbench` | ベンチマーク表。横罫だけ、主役の列を clay の角丸の線で囲む |
+
+`kkbtable`・`kkbdata` には tabularray のキーをそのまま書く（`\begin{kkbdata}{colspec={Q[l] X[l]}, head=false}`）。
+
+`kkbbench` は `\begin{kkbbench}[<キー>] … \end{kkbbench}` と書き、中身は tabularray と同じく `&` と `\\` で区切る。列の数は1行目の `&` から数え、値の列は残りの幅を等分する。
+
+| キー | 既定 | 意味 |
+|---|---|---|
+| `hero` | `2` | 主役の列の番号。`1` なら囲みなし |
+| `head` | `.34` | 行見出しの列の幅（本文の幅に対する比） |
+
+セルの頭に `\win`（主役が勝ったセルを `benchwin` で塗って太字）、`\rival`（競合が勝ったセルを `benchrival` で塗って太字）を書く。
+
+```latex
+\begin{kkbbench}[hero=2, head=.34]
+  方法 & 段落ごと & 全部 \\  1文字の修正 & \win 34 ms & 1.3 s \\
+\end{kkbbench}
+```
+
+### 比較の横棒（`kkbbars`）
+
+項目の名前を棒の上に、値を棒の右に置く。棒の長さはいちばん大きい値に比例し、いちばん長い棒の右にいちばん幅の広い表示が収まるように決まる。
+
+```latex
+\begin{kkbbars}[width=300]
+  \kkbbar{フルコンパイル}{1300}[約 1.3 s]
+  \kkbbar[hero]{このエンジン}{34}[約 34 ms]
+\end{kkbbars}
+```
+
+| 書き方 | 意味 |
+|---|---|
+| `\kkbbar[<キー>]{名前}{値}[表示]` | 1本の棒。値は数。`[表示]` を省くと値をそのまま出す。`kkbbars` の外では使えない |
+| `\kkbbar` のキー `hero` / `color=<色名>` | 主役の色（`hero-color`）/ 好きな色 |
+
+| `kkbbars` のキー | 既定 | 意味 |
+|---|---|---|
+| `width` | `\linewidth` | 図の幅（単位の数か寸法） |
+| `bar` | `30` | 棒の太さ |
+| `gap` | `24` | 棒の下から次の名前までの空き |
+| `color` | `chartgray` | 比べる相手の棒の色 |
+| `hero-color` | `clay` | 主役の棒の色 |
+
+### 図とグラフのスタイル
+
+図は tikzify で起こし、次のスタイルを付ける。
+
+| スタイル | 中身 |
+|---|---|
+| TikZ `kkb fig box` | 白い角丸の箱（線 `figline`、幅 180・高さ 72 以上、Serif 24）。既定を替えるなら `\tikzset{kkb fig box/base/.append style={…}}` |
+| TikZ `kkb fig hero` | 強調の箱。clay の地に黒い破線の枠。自分のスタイルの前に書いても後に書いても、寸法と書体は残る |
+| TikZ `kkb fig arrow` | 灰の実線の矢印 |
+| TikZ `kkb fig label` | 矢印のラベル（Sans 18、`body`） |
+| pgfplots `kkb chart` | 軸は左と下だけ、横の目盛線だけ、刻みなし。目盛と軸の題は Sans 18 |
+| pgfplots `kkb series=<色>` | 線（太さ 2.5）と白縁の点 |
+| `\kkbendlabel{名前}` | 線の右端に系列名（`\addplot[kkb series=clay] … \kkbendlabel{名前};`）。凡例の代わり |
+
+主役の系列だけ彩度の高い色（`clay` か `chartorange`）にし、比べる相手は `chartgray` にする。
+
+### フッター・箇条書き・段組み
+
+| 部品 | ivory の決め |
+|---|---|
+| フッター | 右下に「07 / 24」（Mono 14、`muted`）だけ。章の名前などの二次ラベルは出さない。表紙・扉・`[plain]` のページには出ない |
+| 箇条書き | `itemize` は墨の小さな丸、2段目は灰の短い横線。`enumerate` は Mono の「01」。項目の間は 14 |
+| 段組み | `columns` の列を本文の幅にそろえる（クラスオプションの `onlytextwidth` と同じ）。列の間は自分で `\begin{column}{…}` の幅を決めてあける |
+| ナビゲーションの記号 | 出さない |
+| `\alert{…}` | `accentstrong` の字 |
+
+### 表紙
+
+`\begin{frame}[plain]\titlepage\end{frame}` と書き、型は `\setbeamertemplate{title page}[<型>]` で選ぶ。表紙と章の扉は用紙の大きさの絵なので、フレームの縦位置（`[t]`・`[c]`・`[b]`、既定の `valign=middle`）によらず用紙の上端から組まれる。
+
+| 型 | 中身 |
+|---|---|
+| `hero`（既定） | 黒地（`herobg`）に地平線。中央に字間を広げた日付、大きなセリフの題（幅 780）、副題、下に発表者 / 会の名前 |
+| `talk` | 地 `coverbg` を全面に塗る。左上に会の名前（`\institute`、Mono）、左に大きなセリフの題（68）と副題、左下に発表者と日付、右に `\titlegraphic` の中身 |
+
+`talk` の絵の置かれ方:
+
+- `\titlegraphic{…}` の中身は、切らずにそのままの大きさで置く。右端は右の余白、上下は用紙の中央
+- 題の幅は、本文の幅から絵の幅と 48 を引いた残り。題は2行まで（1行 7字ほど）に収める
+- 決まった枠に切り取って入れるなら `\kkbcoverimage`（下）
+
+### 章の扉
+
+`\section{…}` の後に `\begin{frame}[plain]\sectionpage\end{frame}` と書く。左上に章の番号（Mono）、左に章の題（長い題）、右に色の正方形に入れた挿絵。
+
+- 挿絵は `\kkbsectionart[<地の色>]{<画像>}` で、次の章の扉に付ける。付けなければ文字だけ
+- 正方形の一辺は用紙の高さより 192 短い（16:9 で 348）。上端は用紙の上から 96、右端は右の余白
+- 挿絵は切らない。正方形の 74% の枠に、縦横比を保ったまま収まる大きさまで拡大・縮小して中央に置く。背景が透明な PNG なら、正方形の色が絵のまわりに見える
+- 番号は正方形の上端に、題は正方形の上下の中央にそろう（挿絵がなくても同じ位置）
+- 題は和文を文節の切れ目でだけ折り返し、欧文の語の途中では切らない。2 行に収まるまで字を 64 → 56 → 48 と下げる
+
+| `\kkbsectionart` のキー | 既定 | 意味 |
+|---|---|---|
+| `color` | `heather` | 正方形の色（`[cactus]` のようにキーなしで書いてもよい） |
+| `title` | 章の長い題 | 扉に出す題（次の扉1枚だけに効く） |
+| `title-width` | 挿絵の左 48 まで（16:9 で 420）。挿絵がなければ本文の幅 | 題の幅（単位の数か寸法） |
+
+```latex
+\kkbsectionart[color=sky, title={扉だけの題}, title-width=480]{images/door}
+\section{章の題}
+\begin{frame}[plain]\sectionpage\end{frame}
+```
+
+### 絵を主にしたページ
+
+`\kkbcoverimage[<キー>]{<幅>}{<高さ>}{<画像>}`: 画像を縦横比を保ったまま枠を覆う大きさにして敷き、はみ出す分を切る（CSS の `object-fit: cover`）。幅・高さは単位の数か寸法。表紙の絵にも使える（`\titlegraphic{\kkbcoverimage[round=16]{296}{396}{…}}`）。
+
+| キー | 既定 | 意味 |
+|---|---|---|
+| `focus` | `.5/.5` | 画像の中で見せたい点（0〜1、左下が `0/0`）。その点をできるだけ枠の中央に寄せる（画像が枠を覆う範囲で） |
+| `round` | `0` | 枠の角の丸み |
+
+`kkbphotopage`: 絵を主にした1枚（章の切り替え、問い、まとめ、終わりの挨拶）。ページ番号は出さない。写真に限らず、生成したイラストにも使える（`tests/ivory-photopage.tex`）。
+
+```latex
+\begin{kkbphotopage}[layout=split, side=right]{images/fern}{どうやって\\実現したの？}
+  <本文（省いてよい）>
+\end{kkbphotopage}
+```
+
+| `layout` | 中身 | 題の大きさ | 字の色 |
+|---|---|---|---|
+| `full`（既定） | 絵を全面に敷き、題と本文を左下（左の余白、下から 72）に置く | 72 | white |
+| `split` | 絵を左右の片側に幅 `ratio` で敷き、もう片側に題と本文を上下の中央で置く | 52 | ink |
+| `band` | 絵を上の帯（高さ `height`）にし、帯の下 48 から題と本文を置く | 48 | ink |
+| `center` | 絵を全面に敷き、題と本文を下から 72 の中央に置く | 48 | ink |
+
+| キー | 既定 | 意味 |
+|---|---|---|
+| `focus` | `.5/.5` | `\kkbcoverimage` と同じ |
+| `side` | `right` | `split` の絵の側（`right` / `left`） |
+| `ratio` | `.5` | `split` の絵の幅（用紙の幅に対する比） |
+| `height` | `230` | `band` の帯の高さ |
+| `width` | 型の空き | 題と本文の幅 |
+| `color` | 型による | 字の色 |
+| `size` | 型による | 題の大きさ |
+| `kkb` | 空 | フレームの `kkb={…}`（黒地の範囲で白地にするなら `kkb={color/scheme=light}`） |
+
+題はセリフの中太で、和文を文節の切れ目でだけ折り返す。本文は Serif 24（行送り 1.5）で、題の下 24 から。
 
 ## スライドの作法と検査
 
-見本は次の作法で組む（`examples/ivory-demo.tex` の冒頭にも書いた）。
+見本は次の作法で組む（`examples/guide.tex` の冒頭にも書いた）。
 
 - 1枚に言うことは1つ。本文は 24 単位以上で、灰色の小さな二次ラベルを控える
 - 余白は `\kkbgap`（24 単位）の刻み。揃えは左（扉と問いのスライドだけ中央）
-- 見出しは短く1行。折り返すときは文節の切れ目で
+- 見出しは短く1行。折り返すときは文節の切れ目で。欧文の見出しは sentence case で、終わりにピリオドを付けない
 - 学問的なグラフは TikZ / pgfplots（tikzify）、表はベンチマーク表の型を tblr で
 
 `tools/layout-check.py` は PDF を画像にして、墨のある範囲から次を調べる。
@@ -356,12 +668,12 @@ beamer の本文の文字と地のほかは、beamer の色（`frametitle`、`st
 
 ```sh
 bash tools/test-layout.sh                                  # 検査用の文書と見本を組んで調べる
-python3 tools/layout-check.py build/ivory-demo.pdf --pages 9 --verbose
+python3 tools/layout-check.py build/guide.pdf --pages 8 --verbose
 ```
 
 ## 絵
 
-見本と作例の表紙・章の扉・アイコンは、画像生成で描いた絵（`examples/images/`、`examples/texconf2026/images/`）。kkbeamer の sty は絵を持たない。
+見本の表紙・章の扉・アイコンは、画像生成で描いた絵（`examples/images/`）。kkbeamer の sty は絵を持たない。
 
 ## 設定の効く範囲
 
@@ -370,6 +682,8 @@ python3 tools/layout-check.py build/ivory-demo.pdf --pages 9 --verbose
 | プリアンブルの `\kkbeamersetup{...}` | 文書全体。`geometry/paper` と `font` の書体はここでしか書けない |
 | 本文中（フレームの間）の `\kkbeamersetup{...}` | それ以降のフレームすべて |
 | フレームオプション `\begin{frame}[kkb={...}]` | そのフレームだけ。次のフレームで元に戻る |
+
+フレームの縦位置は、beamer のオプション `t`・`c`・`b`・`s`（と `kkbmiddle`）でも、`kkb={geometry/valign=…}` でも書ける。両方書いたときは後に書いたほうが勝つ。`[t, kkb={color/accent=red}]` のように、縦位置に関わらない kkb を後に書いても `t` のまま。
 
 ## 寸法の単位
 
@@ -433,9 +747,9 @@ geometry・font・color は寸法・書体・文字サイズ・色の値だけ�
 | `tex/kkbeamer-code.sty`、`kkbeamer-code.lua` | コードの枠（KKluaverb） |
 | `tex/kkbeamer-phrase.lua` | 和文を文節の切れ目でだけ折り返す |
 | `tex/kkbeamer-look-ivory.sty` | look=ivory |
-| `examples/ivory-demo.tex` | look=ivory の見本（表紙・章の扉・見出し5型・箱・表・グラフ・コード） |
+| `examples/guide.tex` | kkbeamer と look=ivory の使い方のスライド |
+| `examples/guide-en.tex` | guide の英語版（`font={script=latin}`） |
 | `examples/images/` | 見本の絵（画像生成で描いたもの） |
-| `examples/texconf2026/` | TeXConf 2026 の発表を look=ivory で組み直した作例 |
 | `examples/geometry-demo.tex` | 補助線つきの見本 |
 | `examples/font-demo.tex`、`font-demo-texconf.tex` | 同じ本文（`font-demo-body.tex`）をプリセットだけ替えて組む見本 |
 | `examples/font-commands-demo.tex` | 自分で書体の命令を作る見本（ウェイトの段、見出し書体、斜体の差し替え、OpenType の機能） |
@@ -461,7 +775,7 @@ bash tools/test-color.sh
 bash tools/test-heading-box.sh
 bash tools/test-layout.sh
 bash tools/test-code.sh
-bash tools/build.sh --render examples/ivory-demo.tex
+bash tools/build.sh --render examples/guide.tex
 ```
 
 ## ライセンス

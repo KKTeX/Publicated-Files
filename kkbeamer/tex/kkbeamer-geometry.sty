@@ -11,7 +11,9 @@
 %%   foot         本文領域の下端から用紙下端まで（footline テンプレートを入れる帯の高さ）
 %%   title-gap    フレームタイトルの箱の下端から本文の上端まで
 %%   valign       本文の縦位置の既定: top / center（上下の空き 1 : 1.5。beamer の c）/
-%%                middle（見出しの下と用紙の下端までの空きを等しく）/ bottom / stretch
+%%                middle（見出しの下と用紙の下端までの空きを等しく）/ bottom / stretch。
+%%                フレームオプションの t・c・b・s・kkbmiddle と kkb={geometry/valign=…} は、
+%%                後に書いたほうが勝つ（[t, kkb={…}] でも t のまま）
 %%   trim         true（既定）で本文の先頭と末尾の空きを取り除く。箱の前後の空き
 %%                （tcolorbox の before/after skip）や \vspace がフレームの端に残ると、
 %%                title-gap と valign の位置がずれるため。\vfill など無限に伸びる空きは残す
@@ -50,6 +52,9 @@
 \tl_new:N  \l__kkbeamer_geometry_foot_tl
 \tl_new:N  \l__kkbeamer_geometry_title_gap_tl
 \tl_new:N  \l__kkbeamer_geometry_valign_tl
+\tl_new:N  \l__kkbeamer_geometry_framevalign_tl
+%% フレームオプションで書いた縦位置（t・c・b・s・kkbmiddle）。空なら valign の設定に従う
+\cs_gset_nopar:Npn \kkbeamer@framevalign { }
 
 %% 他モジュールが読む計算済みの寸法
 \dim_new:N \l_kkbeamer_geometry_paper_wd_dim
@@ -112,6 +117,7 @@
       {
         \tl_set:Nx \l__kkbeamer_geometry_valign_tl
           { \clist_item:nn { t , c , kkbmiddle , b , s } { \l_keys_choice_int } }
+        \cs_gset_nopar:Npn \kkbeamer@framevalign { }
       } ,
     guides .bool_set:N = \l_kkbeamer_geometry_guides_bool ,
     guides .default:n  = true ,
@@ -250,12 +256,24 @@
     \dim_set_eq:NN \framewidth  \textwidth
   }
 
+%% 縦位置を当てる。kkb={…} は設定を反映するたびにここを通るので、フレームオプションで先に
+%% 書いた [t] などがあればそれを当て直す（無ければ valign の設定）。kkb の中で
+%% geometry/valign を書けば控えが消え、設定のほうが勝つ。t などのキーは当てるたびに自分を
+%% 控えに書くので、当てた後に元の控えに戻す
 \cs_new_protected:Npn \kkbeamer@applyvalign
   {
-    \exp_args:Nnx \setkeys { beamerframe } { \l__kkbeamer_geometry_valign_tl }
+    \tl_set:No \l__kkbeamer_geometry_framevalign_tl { \kkbeamer@framevalign }
+    \exp_args:Nnx \setkeys { beamerframe }
+      {
+        \tl_if_empty:NTF \l__kkbeamer_geometry_framevalign_tl
+          { \l__kkbeamer_geometry_valign_tl } { \l__kkbeamer_geometry_framevalign_tl }
+      }
+    \cs_gset_eq:NN \kkbeamer@framevalign \l__kkbeamer_geometry_framevalign_tl
     \str_if_eq:VnTF \l__kkbeamer_geometry_valign_tl { c }
       { \beamer@centeredtrue } { \beamer@centeredfalse }
   }
+%% フレームの終わり（kkb={…} の設定を戻す前）に控えを空にする
+\tl_gput_left:Nn \beamer@reseteecodes { \cs_gset_nopar:Npn \kkbeamer@framevalign { } }
 
 \cs_new_protected:Npn \__kkbeamer_geometry_update:
   {
@@ -464,6 +482,7 @@
 %% --- 本文の縦位置 --------------------------------------------------------------
 %% beamer の t は本文の上に 0.2cm を足す。本文の開始位置を title-gap だけで決めるため 0 にする。
 \define@key{beamerframe}{t}[true]{%
+  \gdef\kkbeamer@framevalign{t}%
   \beamer@frametopskip=0pt\relax
   \beamer@framebottomskip=0pt plus 1fill\relax
   \beamer@frametopskipautobreak=\beamer@frametopskip\relax
@@ -474,10 +493,20 @@
 %% 上 = title-gap + 伸び、下 = foot + (title-gap − foot) + 伸び = title-gap + 伸び。
 %% [kkbmiddle] でフレーム単位でも使える
 \define@key{beamerframe}{kkbmiddle}[true]{%
+  \gdef\kkbeamer@framevalign{kkbmiddle}%
   \beamer@frametopskip=0pt plus 1fill\relax
   \beamer@framebottomskip=\dimexpr\kkbeamer@titlegapdim-\kkbeamer@footdim\relax plus 1fill\relax
   \beamer@frametopskipautobreak=0pt plus .5\paperheight\relax
   \beamer@framebottomskipautobreak=0pt plus .5\paperheight\relax}
+
+%% beamer の c・b・s も、書いたことを控える（t と kkbmiddle は上の定義で控える）。
+%% kkb={…} が設定を反映するときに当て直すため（\kkbeamer@applyvalign）
+\let\kkbeamer@KV@c\KV@beamerframe@c
+\def\KV@beamerframe@c#1{\gdef\kkbeamer@framevalign{c}\kkbeamer@KV@c{#1}}
+\let\kkbeamer@KV@b\KV@beamerframe@b
+\def\KV@beamerframe@b#1{\gdef\kkbeamer@framevalign{b}\kkbeamer@KV@b{#1}}
+\let\kkbeamer@KV@s\KV@beamerframe@s
+\def\KV@beamerframe@s#1{\gdef\kkbeamer@framevalign{s}\kkbeamer@KV@s{#1}}
 
 %% --- 本文の先頭と末尾の空き ------------------------------------------------------
 %% フレームの本文は \vbox{} の後から始まるので、最初の箱にも tcolorbox の before skip
@@ -725,7 +754,7 @@
 %% フレーム開始時の既定（beamer は c か t の2択）を valign の5択にする
 \patchcmd\beamer@@@@frame
   {\ifbeamer@centered\setkeys{beamerframe}{c}\else\setkeys{beamerframe}{t}\fi}
-  {\kkbeamer@applyvalign}
+  {\gdef\kkbeamer@framevalign{}\kkbeamer@applyvalign}
   {}
   {\kkbeamer@patchwarning{frame start}{valign=bottom/stretch will fall back to top.}}
 

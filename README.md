@@ -76,7 +76,8 @@ LuaLaTeX 専用の beamer テーマです。用紙と余白、書体、色、見
 使い方と必要な書体は [`kkbeamer/README.md`](kkbeamer/README.md) にあります。
 
 ```sh
-bash kkbeamer/tools/build.sh --render kkbeamer/examples/ivory-demo.tex
+bash kkbeamer/tools/build.sh --render kkbeamer/examples/guide.tex      # 使い方のスライド（34 枚）
+bash kkbeamer/tools/build.sh --render kkbeamer/examples/guide-en.tex   # 英語版
 ```
 
 ## Claude Code 用スキル

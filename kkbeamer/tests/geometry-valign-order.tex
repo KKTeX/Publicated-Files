@@ -1,0 +1,75 @@
+% フレームオプションの縦位置（t・c・b・s・kkbmiddle）と kkb={…} の順の検査。
+% 後に書いたほうが勝つ: [t, kkb={…}] は t のまま、[t, kkb={geometry/valign=…}] は valign。
+% 次のフレームには残らない。本文の中で、beamer が本文の上下に置く空き（\beamer@frametopskip と
+% \beamer@framebottomskip）を、期待するキーを当てたときの値と比べて log に書く。
+%   KKVALIGN <PASS か FAIL> <ラベル> <上の空き>/<下の空き> (want <キー> = <期待>)
+% tools/test-geometry.sh が PASS の数を数える。
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{
+  geometry = {paper = powerpoint, head = 50, foot = 30, title-gap = 20, valign = middle},
+}
+\makeatletter
+\newcommand\expectvalign[2]{%
+  \edef\kk@actual{\the\beamer@frametopskip/\the\beamer@framebottomskip}%
+  \begingroup
+    \setkeys{beamerframe}{#2}%
+    \xdef\kk@expected{\the\beamer@frametopskip/\the\beamer@framebottomskip}%
+  \endgroup
+  \typeout{KKVALIGN \ifx\kk@actual\kk@expected PASS\else FAIL\fi\space #1 \kk@actual\space(want #2 = \kk@expected)}}
+\makeatother
+
+\begin{document}
+
+\begin{frame}{既定}
+  \expectvalign{default}{kkbmiddle}
+\end{frame}
+
+% kkb={…} より前に書いた t・c・b・s が残る
+\begin{frame}[t, kkb={color/accent=red}]{t の後に kkb}
+  \expectvalign{t-then-kkb}{t}
+\end{frame}
+\begin{frame}[c, kkb={geometry/ink=false}]{c の後に kkb}
+  \expectvalign{c-then-kkb}{c}
+\end{frame}
+\begin{frame}[b, kkb={geometry/title-gap=30}]{b の後に kkb}
+  \expectvalign{b-then-kkb}{b}
+\end{frame}
+\begin{frame}[s, kkb={color/accent=red}]{s の後に kkb}
+  \expectvalign{s-then-kkb}{s}
+\end{frame}
+
+% 前のフレームの t は残らない
+\begin{frame}[kkb={color/accent=red}]{kkb だけ}
+  \expectvalign{kkb-only}{kkbmiddle}
+\end{frame}
+
+% kkb={…} を先に書いても t が勝つ（以前からの動き）
+\begin{frame}[kkb={color/accent=red}, t]{kkb の後に t}
+  \expectvalign{kkb-then-t}{t}
+\end{frame}
+
+% kkb の中の geometry/valign はそのフレームの縦位置になり、前に書いた t より後なので勝つ
+\begin{frame}[kkb={geometry/valign=bottom}]{kkb の valign}
+  \expectvalign{kkb-valign}{b}
+\end{frame}
+\begin{frame}[t, kkb={geometry/valign=bottom}]{t の後に valign}
+  \expectvalign{t-then-valign}{b}
+\end{frame}
+\begin{frame}[kkb={geometry/valign=bottom}, t]{valign の後に t}
+  \expectvalign{valign-then-t}{t}
+\end{frame}
+\begin{frame}{次のフレームは既定}
+  \expectvalign{after-valign}{kkbmiddle}
+\end{frame}
+
+% kkbmiddle の下の空きは title-gap − foot。kkb で foot を変えたら、その値で当て直す
+\kkbeamersetup{geometry/valign=top}
+\begin{frame}[kkbmiddle, kkb={geometry/foot=40}]{kkbmiddle の後に foot}
+  \expectvalign{kkbmiddle-then-foot}{kkbmiddle}
+\end{frame}
+\begin{frame}{既定は top}
+  \expectvalign{default-top}{t}
+\end{frame}
+
+\end{document}
