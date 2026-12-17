@@ -8,7 +8,6 @@ Qiita の記事: <https://qiita.com/KKTeX/items/5f1bedbeadd540352c3d>
 
 GitHub上の公開先: <https://github.com/KKTeX/Publicated-Files/tree/main/Qiita/チャッピーと東大国語の用紙を再現して採点>
 
-- `qiita-todai-kokugo-scoring64.md`: 記事の原稿
 - `プロンプト.txt`: ChatGPT に送ったプロンプト全文
 - `修正プロンプト.txt`: 仕上がりを見て直させた 2 回目のプロンプト（記事の追記）
 - `ChatGPT実行記録.md`: 2 回のプロンプトの履歴、使ったモデル・アプリのバージョン、かかった時間、ChatGPT の報告

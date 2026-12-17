@@ -6,7 +6,6 @@ Qiita 記事用の公開ファイルです。beamer のテーマ kkbeamer と、
 
 kkbeamer 本体: <https://github.com/KKTeX/Publicated-Files/tree/main/kkbeamer>
 
-- `qiita-ai-slides-tex.md`: 記事の原稿
 - `minimal.tex`、`minimal.pdf`: 記事の「いちばん小さいスライド」（3 枚）
 - `figures/`: 記事の画像。`minimal.png` のほかは kkbeamer の見本 `examples/ivory-demo.tex` と作例 `examples/texconf2026/` のページ
 
