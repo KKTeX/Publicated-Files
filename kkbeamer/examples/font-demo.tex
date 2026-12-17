@@ -1,0 +1,19 @@
+% font の見本（既定の source プリセット: Source Serif 4 / Source Sans 3 / Source Code Pro + 原ノ味）
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{
+  geometry/paper = powerpoint,
+  font = {
+    preset = source,
+    % 細いウェイトの役割を足す（\kkbfamily{display} で使う）
+    family = {display = {
+      latin = SourceSans3,     latin-options = {Extension=.otf, UprightFont=*-Light, BoldFont=*-Semibold},
+      ja    = HaranoAjiGothic, ja-options    = {Extension=.otf, UprightFont=*-Light, BoldFont=*-Medium},
+    }},
+  },
+}
+\setbeamertemplate{navigation symbols}{}   % 装飾は kkbeamer の担当外
+\def\kkbdemodisplay{}
+\begin{document}
+\input{font-demo-body}
+\end{document}

@@ -1,0 +1,349 @@
+%% 47–63  描き方・安全に退く・これから（黒地の範囲。黒地への切り替えは本体が 04 の前で行う）
+
+%% ---------------------------------------------------------------------------
+%% この部分で使う小さな部品
+%% ---------------------------------------------------------------------------
+%% 51–55 の段階の表示。見出しの小見出しの行（eyebrow）に置き、今の段階を墨と短い線で示す
+%%   \begin{frame}[kkb={heading/eyebrow=\stagenav{2}}]{…}
+\newcommand\stagenav[1]{\kkbstages{#1}{① 振り分け, ② パッチを重ねる, ③ 正規版で答え合わせ}}
+%% イエローカード・レッドカード（行の中に置ける小さな札）
+\newcommand\penaltycard[1]{\tikz[baseline=-.1ex]\fill[#1, rounded corners=2\kkbunit, rotate=8]
+  (0,-4\kkbunit) rectangle (15\kkbunit,18\kkbunit);}
+\newcommand\yellowcard{\penaltycard{marker}}
+\newcommand\redcard{\penaltycard{poppy}}
+\newcommand\bigcard[1]{\tikz\fill[#1, rounded corners=3\kkbunit, rotate=8] (0,0) rectangle (26\kkbunit,36\kkbunit);}
+%% 図の中の部品
+\tikzset{
+  both arrow/.style = {kkb fig arrow, {Stealth[length=\kkbu{10}, width=\kkbu{9}]}-{Stealth[length=\kkbu{10}, width=\kkbu{9}]}},
+  stage name/.style = {inner sep=0pt, font=\rmfamily\kkbweight{medium}\kkbfontsize{26/1.2}, text=ink},
+  page/.style = {fill=panel, draw=line, line width=1\kkbunit, rounded corners=6\kkbunit},
+  page bar/.style = {fill=linestrong, rounded corners=2\kkbunit},
+}
+
+%% ---------------------------------------------------------------------------
+\kkbsectionart[cactus]{images/door-visualise}
+\section[描き方]{How to Visualise}
+\begin{frame}[plain]\sectionpage\end{frame}
+
+%% 48  描き方の3段階。上ほど速く、下ほど慎重（63 枚目と同じ縦の軸）
+\begin{frame}{行ごとの描き方は 3 段階}
+  \noindent
+  \begin{tikzpicture}[x=\kkbunit, y=\kkbunit,
+      what/.style={anchor=west, inner sep=0pt, font=\kkbfontsize{21/1.2}, text=body}]
+    \foreach \i/\c/\w/\t in {0/icon-quick/即描き/ブラウザが、TeX と同じフォントで、その場で描く,
+                             1/icon-patch/重ね描き/TeX の本物の出力を、その行に重ねる,
+                             2/icon-final/正規版待ち/仮の表示は出さず、フルコンパイルのページを待つ}{
+      \draw[line, line width=1\kkbunit] (0,{-\i*80}) -- (736,{-\i*80});
+      \node[inner sep=0pt] at (32,{-\i*80-40}) {\includegraphics[height=60\kkbunit]{images/\c}};
+      \node[stage name, anchor=west] at (88,{-\i*80-40}) {\w};
+      \node[what] at (236,{-\i*80-40}) {\t};
+    }
+    \draw[line, line width=1\kkbunit] (0,-240) -- (736,-240);
+    \node[fig label, anchor=north] (fast) at (786,0) {速い};
+    \node[fig label, anchor=south] (safe) at (786,-240) {慎重};
+    \draw[kkb fig arrow] ([yshift=-12\kkbunit]fast.south) -- ([yshift=12\kkbunit]safe.north);
+  \end{tikzpicture}
+  \kkbcaption*{行ごとに描き方を決める。}{正規版待ちはブロック単位。判定は次。}
+\end{frame}
+
+%% 49  出口はどれも SVG
+\begin{frame}{画面に出すのは全部 SVG}
+  \noindent
+  \begin{tikzpicture}[x=\kkbunit, y=\kkbunit,
+      src/.style={kkb fig box, minimum width=270\kkbunit, minimum height=60\kkbunit,
+                  font=\sffamily\kkbfontsize{20/1.2}},
+      svg/.style={kkb fig hero, minimum width=210\kkbunit, minimum height=60\kkbunit,
+                  font=\sffamily\bfseries\kkbfontsize{20/1.2}},
+      how/.style={fig label, midway, above=10\kkbunit}]
+    \foreach \y/\w/\s/\t in {0/即描き/TeX が決めた字の位置/SVG の文字,
+                             -108/重ね描き/ブロックの PDF/SVG の切れ端,
+                             -216/正規版待ち/正規版の PDF/SVG のページ}{
+      \node[stage name, anchor=west] at (0,\y) {\w};
+      \node[src, anchor=west] (s) at (170,\y) {\s};
+      \node[svg, anchor=east] (t) at (816,\y) {\t};
+    }
+    \draw[kkb fig arrow, dashed] (440+16,0) -- (606-16,0) node[how] {直接書く};
+    \draw[kkb fig arrow] (440+16,-108) -- (606-16,-108) node[how] {変換};
+    \draw[kkb fig arrow] (440+16,-216) -- (606-16,-216) node[how] {変換};
+  \end{tikzpicture}
+\end{frame}
+
+%% 50  3つの手順
+\begin{frame}{1 行が表示されるまで}
+  \noindent
+  \begin{tikzpicture}[x=\kkbunit, y=\kkbunit]
+    \foreach \x/\i/\t [count=\k] in {0/icon-sort/① 振り分け, 268/icon-patch/② パッチを重ねる,
+                                     536/icon-check/③ 正規版で答え合わせ}{
+      \node[anchor=north west, inner sep=0pt] (i\k) at (\x,0) {\includegraphics[height=140\kkbunit]{images/\i}};
+      \node[stage name, anchor=north west] at (\x,-164) {\t};
+    }
+    \draw[kkb fig arrow] ([xshift=16\kkbunit]i1.east) -- (268-16,-70);
+    \draw[kkb fig arrow] ([xshift=16\kkbunit]i2.east) -- (536-16,-70);
+  \end{tikzpicture}
+\end{frame}
+
+%% 51  ① 振り分け
+\begin{frame}[kkb={heading/eyebrow=\stagenav{1}}]{① 組み上がった時点で振り分ける}
+  \begin{tblr}{colspec={X[l] Q[r]}, colsep=0pt, rowsep=10\kkbunit,
+               hline{1-Z}={1\kkbunit, line}, cells={valign=m}}
+    ふつうの文章の行 &
+      {\color{muted}→}\hspace{12\kkbunit}\makebox[72\kkbunit]{\kkbicon[60]{images/icon-quick}}\hspace{8\kkbunit}%
+      \makebox[120\kkbunit][l]{\rmfamily\kkbweight{medium}即描き} \\
+    数式や一般的でないフォントの行 &
+      {\color{muted}→}\hspace{12\kkbunit}\makebox[72\kkbunit]{\kkbicon[60]{images/icon-patch}}\hspace{8\kkbunit}%
+      \makebox[120\kkbunit][l]{\rmfamily\kkbweight{medium}重ね描き} \\
+    段組・長い表・図などを含むブロック &
+      {\color{muted}→}\hspace{12\kkbunit}\makebox[72\kkbunit]{\kkbicon[60]{images/icon-patch}}\hspace{8\kkbunit}%
+      \makebox[120\kkbunit][l]{\rmfamily\kkbweight{medium}重ね描き} \\
+  \end{tblr}
+\end{frame}
+
+%% 52  ② パッチ
+\begin{frame}[kkb={heading/eyebrow=\stagenav{2}}]{② その行のパッチを TeX に出力させる}
+  \noindent
+  \begin{tikzpicture}[x=\kkbunit, y=\kkbunit,
+      proc/.style={kkb fig box, minimum width=178\kkbunit, minimum height=52\kkbunit, inner xsep=8\kkbunit,
+                   font=\sffamily\kkbfontsize{20/1.2}},
+      lead/.style={figline, line width=1.5\kkbunit},
+      tag/.style={anchor=west, inner sep=0pt, font=\rmfamily\kkbweight{medium}\kkbfontsize{24/1.2}, text=ink}]
+    \foreach \t [count=\i] in {チェックポイント, ブロックの PDF, SVG に変換, 同じ位置に重ねる}
+      \node[proc, anchor=north west] (s\i) at ({(\i-1)*212},0) {\t};
+    \foreach \i [evaluate=\i as \j using int(\i+1)] in {1,2,3}
+      \draw[kkb fig arrow] (s\i) -- (s\j);
+    %% 仮組みのページ: 灰の棒が即描きの行、明るい帯が TeX の出力を重ねたパッチ
+    \begin{scope}[shift={(0,-77)}]
+      \draw[page] (0,0) rectangle (560,-196);
+      \fill[page bar] (28,-28) rectangle ++(504,-12);
+      \fill[page bar] (28,-64) rectangle ++(470,-12);
+      \node[anchor=west, fill=paper, draw=info, line width=1.5\kkbunit, rounded corners=3\kkbunit,
+            inner xsep=10\kkbunit, inner ysep=6\kkbunit, text=paperink,
+            font=\rmfamily\kkbfontsize{22/1.2}] (p) at (20,-104) {The cost is $c = b + p + q$ at each break.};
+      \fill[page bar] (28,-140) rectangle ++(504,-12);
+      \fill[page bar] (28,-176) rectangle ++(300,-12);
+      \draw[lead] (548,-34) -- (600,-34) node[tag, right=12\kkbunit] {即描き};
+      \draw[lead] (p.east) ++(16,0) -- (600,-104) node[tag, right=12\kkbunit] {パッチ};
+    \end{scope}
+  \end{tikzpicture}
+\end{frame}
+
+%% 53  ③ 答え合わせ
+\begin{frame}[kkb={heading/eyebrow=\stagenav{3}}]{③ 正規版とページごとに見比べる}
+  仮組みの言葉が正規版の同じページにどれだけあるかを数える
+  \kkbvgap
+  \begin{columns}[c]
+    \begin{column}{256\kkbunit}
+      \begin{tikzpicture}[x=\kkbunit, y=\kkbunit]
+        \foreach \x/\t in {0/仮組み, 160/正規版}{
+          \node[fig label, font=\sffamily\bfseries\kkbfontsize{20/1.2}, anchor=south] at (\x+48,10) {\t};
+          \draw[page] (\x,0) rectangle ++(96,-150);
+          \foreach \y/\w in {-22/72, -48/54, -74/72, -100/64, -126/40}
+            \fill[page bar] (\x+12,\y) rectangle ++(\w,-8);
+        }
+        \draw[both arrow] (96+12,-75) -- (160-12,-75);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{536\kkbunit}
+      \begin{tblr}{colspec={Q[l, wd=210\kkbunit, font=\sffamily\bfseries\kkbfontsize{22/1.3}] X[l]},
+                   colsep=0pt, rowsep=12\kkbunit, hline{1-Z}={1\kkbunit, line},
+                   cells={valign=m}, column{2}={font=\kkbfontsize{22/1.3}}}
+        8 割以上ある & 合っている \\
+        隣のページにある & 改ページの位置がずれただけ \\
+        半分もない & 中身が外れている\hfill\yellowcard\hspace{6\kkbunit}\redcard \\
+      \end{tblr}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% 54  外れたらカード
+\begin{frame}[kkb={heading/eyebrow=\stagenav{3}}]{外れたら 1 段ずつ慎重にする}
+  \noindent
+  \begin{tikzpicture}[x=\kkbunit, y=\kkbunit,
+      card label/.style={inner sep=0pt, font=\sffamily\bfseries\kkbfontsize{20/1.2}, text=ink}]
+    \foreach \x/\i/\t [count=\k] in {64/icon-quick/即描き, 408/icon-patch/重ね描き, 744/icon-final/正規版待ち}{
+      \node[inner sep=0pt] (i\k) at (\x,0) {\includegraphics[height=120\kkbunit]{images/\i}};
+      \node[stage name, anchor=north west] at ([yshift=-24\kkbunit]i\k.south west) {\t};
+    }
+    \draw[kkb fig arrow, draw=marker] (150,0) -- (322,0)
+      node[midway, above=14\kkbunit] {\bigcard{marker}} node[midway, below=14\kkbunit, card label] {イエローカード};
+    \draw[kkb fig arrow, draw=poppy] (494,0) -- (660,0)
+      node[midway, above=14\kkbunit] {\bigcard{poppy}} node[midway, below=14\kkbunit, card label] {レッドカード};
+  \end{tikzpicture}
+\end{frame}
+
+%% 55  カードの持ち越し
+\begin{frame}[kkb={heading/eyebrow=\stagenav{3}}]{カードは書き換えるまで持ち越す}
+  \begin{kkbgrid}[every box={fontupper=\normalfont\kkbfontsize{24/1.4}, colupper=ink}]
+    \begin{step}正規版が届く\hspace{12\kkbunit}\yellowcard\end{step}
+    \begin{step}同じページの\\段落 Q を打つ\end{step}
+    \begin{step}このとき P は？\end{step}
+  \end{kkbgrid}
+  \begin{columns}[c]
+    \begin{column}{256\kkbunit}
+      \begin{tikzpicture}[x=\kkbunit, y=\kkbunit,
+          pq/.style={anchor=west, inner sep=0pt, font=\ttfamily\kkbfontsize{20/1}}]
+        \draw[page] (0,0) rectangle (150,-140);
+        \fill[page bar] (14,-18) rectangle ++(122,-8);
+        \fill[accent, rounded corners=2\kkbunit] (14,-38) rectangle ++(122,-12);
+        \fill[page bar] (14,-62) rectangle ++(100,-8);
+        \fill[page bar] (14,-82) rectangle ++(122,-8);
+        \fill[muted, rounded corners=2\kkbunit] (14,-100) rectangle ++(110,-12);
+        \fill[page bar] (14,-122) rectangle ++(90,-8);
+        \node[pq, text=accent] at (160,-44) {P};
+        \node[pq, text=muted] at (160,-106) {Q};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{536\kkbunit}
+      {\kkbfontsize{30}[1.4]\textbf{\color{accent}カードを持ち越すので、}\\P は重ね描き\par}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+\kkbsectionart[oat]{images/door-fallback}
+\section[安全に退く]{Falling Back Safely}
+\begin{frame}[plain]\sectionpage\end{frame}
+
+%% 57  2つのゲート
+\begin{frame}{ゲートは 2 つ}
+  \noindent
+  \begin{tikzpicture}[x=\kkbunit, y=\kkbunit,
+      proc/.style={kkb fig box, minimum width=0pt, minimum height=56\kkbunit, inner xsep=14\kkbunit,
+                   font=\sffamily\kkbfontsize{20/1.2}},
+      gate/.style={inner sep=0pt},
+      gate name/.style={anchor=south, inner sep=0pt, font=\rmfamily\kkbweight{medium}\kkbfontsize{26/1.2}, text=ink},
+      fallback/.style={anchor=north, inner sep=0pt, align=center, font=\sffamily\kkbfontsize{22/1.4}, text=ink}]
+    \node[proc, anchor=west] (doc) at (0,0) {文書};
+    \node[gate, right=36\kkbunit of doc] (g1) {\includegraphics[height=96\kkbunit]{images/icon-gate}};
+    \node[proc, right=36\kkbunit of g1] (js) {JS でページを組む};
+    \node[gate, right=36\kkbunit of js] (g2) {\includegraphics[height=96\kkbunit]{images/icon-gate-window}};
+    \node[proc, anchor=east] (draw) at (816,0) {ブラウザで描く};
+    \draw[kkb fig arrow] (doc) -- (g1);
+    \draw[kkb fig arrow] (g1) -- (js);
+    \draw[kkb fig arrow] (js) -- (g2);
+    \draw[kkb fig arrow] (g2) -- (draw);
+    \node[gate name] at ([yshift=12\kkbunit]g1.north) {JS ゲート};
+    \node[gate name] at ([yshift=12\kkbunit]g2.north) {ブラウザゲート};
+    \draw[kkb fig arrow] ([yshift=-8\kkbunit]g1.south) -- ++(0,-36);
+    \draw[kkb fig arrow] ([yshift=-8\kkbunit]g2.south) -- ++(0,-36);
+    \node[fallback] at ([yshift=-56\kkbunit]g1.south) {通れない文書は\\\textbf{\color{accent}TeX 経路が介入}};
+    \node[fallback] at ([yshift=-56\kkbunit]g2.south) {通れない行は\\\textbf{\color{accent}パッチや正規版待ち}};
+  \end{tikzpicture}
+\end{frame}
+
+%% 58  出力ルーチンは JS がまねている
+\begin{frame}{なぜページの仕組みに触ると危ないのか}
+  \noindent
+  \begin{tikzpicture}[x=\kkbunit, y=\kkbunit,
+      cs/.style={kkb fig box, minimum width=178\kkbunit, minimum height=56\kkbunit, font=\ttfamily\kkbfontsize{22/1.2}}]
+    \foreach \t [count=\i] in {\textbackslash box255, \textbackslash output, \textbackslash shipout, PDF}
+      \node[cs, anchor=north west] (s\i) at ({(\i-1)*212},0) {\t};
+    \node[cs, anchor=north west, draw=accent] at (212,0) {\textbackslash output};
+    \foreach \i [evaluate=\i as \j using int(\i+1)] in {1,2,3}
+      \draw[kkb fig arrow] (s\i) -- (s\j);
+    \draw[accent, line width=2\kkbunit] (0,-72) -- (392,-72);
+    \node[fig label, anchor=north west] at (0,-86) {ここを JS がまねして、ページを組んでいる};
+    %% 標準の出力処理の絵（図の大きさには数えず、下の文の右に掛ける）
+    \node[anchor=north east, inner sep=0pt, overlay] at (816,-88) {\includegraphics[height=120\kkbunit]{images/icon-printer}};
+  \end{tikzpicture}
+  \kkbvgap[2]
+  {\kkbfontsize{28}[1.4]
+  JS が再現するのは\textbf{標準の出力処理}\par\vspace{12\kkbunit}
+  → 出力ルーチン変わると\marker{配置がずれて困る}\par}
+\end{frame}
+
+%% 59  JS ゲートが止める命令
+\begin{frame}{JS ゲートが止める 3 種類}
+  \begin{kkbgrid}[every box={fontupper=\ttfamily\kkbfontsize{18/1.7}, colupper=ink}]
+    \begin{tile}[title=出力ルーチンを差し替える]
+      \string\output=\par
+      \string\shipout
+    \end{tile}
+    \begin{tile}[title=出力の瞬間に割り込む]
+      background\par
+      \string\AtBeginShipout\par
+      \string\AddToHook\{shipout\}
+    \end{tile}
+    \begin{tile}[title=ページの形を\\変える]
+      \string\newgeometry\par
+      \string\setlength\{\string\textheight\}
+    \end{tile}
+  \end{kkbgrid}
+\end{frame}
+
+%% 60  マクロに隠れた危険
+\begin{frame}{隠れた危険コマンド}
+  \begin{columns}[c]
+    \begin{column}{384\kkbunit}
+\begin{codeblock}[title=main.tex, highlight=tex, code font=\ttfamily\kkbfontsize{18/1.45}]
+\newcommand\twocols{
+  \twocolumn}
+…
+\twocols
+\end{codeblock}
+      {\kkbfontsize{24}[1.4]見た目はマクロだが\\中身は段組の切り替え\par}
+    \end{column}
+    \begin{column}{384\kkbunit}
+      定義を展開して中身を調べる\par\vspace{\kkbgap}
+      \begin{tikzpicture}[x=\kkbunit, y=\kkbunit,
+          cs/.style={kkb fig box, minimum width=240\kkbunit, minimum height=48\kkbunit, font=\ttfamily\kkbfontsize{20/1.2}},
+          outcome/.style={kkb fig box, minimum width=180\kkbunit, minimum height=68\kkbunit,
+                      font=\sffamily\bfseries\kkbfontsize{20/1.3}}]
+        \node[cs, anchor=north] (a) at (192,0) {\textbackslash twocols};
+        \node[cs, anchor=north] (b) at (192,-72) {\textbackslash twocolumn};
+        \node[outcome, anchor=north west] (ok) at (0,-148) {OK なら\\通常表示};
+        \node[outcome, kkb fig hero, anchor=north east] (ng) at (384,-148) {ダメなら\\正規版だけ};
+        \draw[kkb fig arrow] (a) -- (b);
+        \draw[kkb fig arrow] (b.south) -- ++(0,-14) -| (ok.north);
+        \draw[kkb fig arrow] (b.south) -- ++(0,-14) -| (ng.north);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% 61  局所で済むものは重ね描きへ
+\begin{frame}{段組や図表}
+  \begin{columns}[c]
+    \begin{column}{216\kkbunit}
+      \includegraphics[width=\linewidth]{images/icon-tools}
+    \end{column}
+    \begin{column}{552\kkbunit}
+      段組・長い表・枠・図など\\ブロック内で完結するもの
+      \par\vspace{\kkbgap}
+      \code{multicols}\hspace{12\kkbunit}\code{longtable}\hspace{12\kkbunit}\code{TikZ}\hspace{12\kkbunit}\code{\textbackslash includepdf}
+      \par\vspace{\kkbgap}
+      → 本来止まるはずだが\\影響が局所なので\marker{重ね書きで処理}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% 62  結果は4通り（上ほど速く、下ほど慎重）
+\begin{frame}{JS ゲートの結果は 4 通り}
+  \noindent
+  \begin{tikzpicture}[x=\kkbunit, y=\kkbunit,
+      way/.style={anchor=west, inner sep=0pt, font=\sffamily\bfseries\kkbfontsize{22/1.2}, text=ink},
+      what/.style={anchor=west, inner sep=0pt, font=\kkbfontsize{22/1.2}, text=body}]
+    \foreach \i/\w/\t in {0/JS で組む/TeX が組んだ行を JS がページに並べる最速経路,
+                          1/正規版に重ねる/前回の正規版のページを元にパッチ,
+                          2/TeX で組む/変更点以降から本物の TeX で組む,
+                          3/正規版だけ/普通の TeX と同じ、ただのフルコンパイル}{
+      \draw[page, rounded corners=8\kkbunit] ({\i*20},{-\i*68}) rectangle (720,{-\i*68-56});
+      \node[way] at ({\i*20+24},{-\i*68-28}) {\w};
+      \node[what] at ({\i*20+208},{-\i*68-28}) {\t};
+    }
+    \node[fig label, anchor=north] (fast) at (776,0) {速い};
+    \node[fig label, anchor=south] (safe) at (776,-260) {慎重};
+    \draw[kkb fig arrow] ([yshift=-12\kkbunit]fast.south) -- ([yshift=12\kkbunit]safe.north);
+  \end{tikzpicture}
+\end{frame}
+
+%% 63  これから
+\begin{frame}{これから}
+  \begin{columns}[c]
+    \begin{column}{528\kkbunit}
+      \kkbagenda{大規模文書における制約, 共同編集における遅延}
+    \end{column}
+    \begin{column}{240\kkbunit}
+      \includegraphics[width=\linewidth]{images/icon-road}
+    \end{column}
+  \end{columns}
+\end{frame}

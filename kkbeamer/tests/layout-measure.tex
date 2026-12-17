@@ -1,0 +1,55 @@
+% 余白・揃え・上下の釣り合いの検査文書（tools/test-layout.sh が tools/layout-check.py で測る）。
+% valign=middle、本文の先頭と末尾の空き（geometry/trim）、段の頭の箱の空き（kkb skip）、
+% 図とキャプションの近さ、比較の横棒の行の間を確かめる。どのページも ALL PASS になるのが正しい。
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{geometry/paper=16:9, look=ivory}
+\begin{document}
+\section{A}
+\begin{frame}{rule}
+  \noindent\rule{\textwidth}{100\kkbunit}
+\end{frame}
+\begin{frame}{card}
+  \begin{card}[title=AAA]BBB\end{card}
+\end{frame}
+\begin{frame}{two cards}
+  \begin{card}[title=AAA]BBB\end{card}
+  \begin{card}[title=CCC]DDD\end{card}
+\end{frame}
+\begin{frame}{columns T}
+  \begin{columns}[T]
+    \begin{column}{.47\textwidth}\begin{card}[title=AAA]BBB\end{card}\end{column}
+    \begin{column}{.47\textwidth}\begin{card}[title=AAA]BBB\end{card}\end{column}
+  \end{columns}
+\end{frame}
+\begin{frame}{columns t}
+  \begin{columns}[t]
+    \begin{column}{.47\textwidth}\begin{card}[title=AAA]BBB\end{card}\end{column}
+    \begin{column}{.47\textwidth}\begin{card}[title=AAA]BBB\end{card}\end{column}
+  \end{columns}
+\end{frame}
+\begin{frame}{grid}
+  \begin{kkbgrid}
+    %% 本文は和文（欧文だけだと大文字の背が低く、墨で測る間が広く出る）
+    \begin{step}[title=AAA]本文の見本\end{step}
+    \begin{step}[title=CCC]本文の見本\end{step}
+    \begin{step}[title=EEE]本文の見本\end{step}
+  \end{kkbgrid}
+\end{frame}
+\begin{frame}{panel and caption}
+  \begin{panel}AAA\end{panel}
+  \kkbcaption{1}{X.}{Y}
+\end{frame}
+\begin{frame}{window}
+  \begin{window}[title=App, width=.6\textwidth]
+    \begin{bubble}AAA\end{bubble}
+  \end{window}
+\end{frame}
+\begin{frame}{bars and caption}
+  \begin{kkbbars}[width=520]
+    \kkbbar{ファイル全体を組み直す}{1300}[約 1.3 s]
+    \kkbbar[hero]{段落だけ組み直す}{34}[約 34 ms]
+  \end{kkbbars}
+  \kkbcaption*{見本の値.}{主役の棒だけを塗る。}
+\end{frame}
+\end{document}

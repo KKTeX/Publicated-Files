@@ -1,0 +1,199 @@
+%% kkbeamer-code.sty — ソースコードの枠（中身は KKluaverb で生のまま組む）
+%%
+%% ■ 使い方
+%%   \kkbNewCodeBox[<\NewTColorBox の前置き>]{<名前>}{<tcolorbox のキー>}
+%%       コードを生のまま書ける箱の環境を作る（\kkbNewBox と同じ箱に、tcolorbox のスタイル kkb rawcode が付く）。
+%%   \begin{<名前>}[<キー>]
+%%   <コード（\ や { } % # などをそのまま書ける。インデントも残る）>
+%%   \end{<名前>}
+%%       \begin{…} と \end{…} はそれぞれ1行に単独で書く（前の空白は可）。
+%%       行を読み込む段階で \KKcodeS / \KKcodeE に書き換えて KKluaverb に渡すので、
+%%       beamer のフレームに fragile を付けなくてよい。
+%%
+%% ■ 箱のキー（tcolorbox のキーとして書く）
+%%   numbers               行番号を付ける（\begin 行の [...] に numbers と書く。行番号の欄の分だけ左を空ける）
+%%   number width = <寸法> 行番号の欄の幅（既定 2.4em。em は code font の字で測る。単位なしの数は単位）
+%%   code font = <命令>    コードの書体（既定 \ttfamily）。箱の中身の地の書体（fontupper）もこれにする
+%%   code color = <色名>   コードの文字の色（既定 ink）
+%%   number color = <色名> 行番号の色（既定 muted）
+%%   highlight = <名前>    色分けの組。none（既定。色を分けない）または \kkbNewCodeHighlight で作ったもの
+%%   autoxspacing = true|false
+%%                         luatexja の和欧間の空き（既定 false。箱の中だけ切り、コードの半角空白をそのまま1字分にする）
+%%   mark lines = {<範囲>/<色名>, …}
+%%                         行の印。範囲は n か n-m（箱の中の何行目か。1 から数える）、色を省くと accent。
+%%                         例 mark lines={1-3/accent, 5-6/info, 8}。続く行の印はつながり、範囲の上下の端は 2 単位ずつ詰める
+%%   mark width = <寸法>   行の印の幅（既定 5 単位）
+%%   mark inset = <寸法>   行の印の位置。外枠の左端から印の左端まで（既定 8 単位）
+%%   （mark width・mark inset・number width は単位の数か寸法。5 と書けば 5\kkbunit）
+%%   コードの行が箱の幅を超えたら、何行目が何 pt はみ出したかを警告に出す。
+%%
+%% ■ 色分けの組
+%%   \kkbNewCodeHighlight{<名前>}{<Lua の表>}
+%%       KKluaverb の色の表（{ map = { [<色名>] = { <語>, … } }, options = { comment_char = "#", … } }）。
+%%       色名は xcolor の色名（kkbeamer の役割の色も使える）。% は TeX の注釈になるので
+%%       string.char(37) と書く。用意済み: tex（LaTeX）、shell（端末。プロンプトの記号を色付け）
+%%   用意済みの組が使う色名と、look や利用者が定義していないときに箱の中で当てる役割の色:
+%%       codekeyword → accentstrong、codefunction → infostrong（tex）、
+%%       codeprompt → accent、termtext → muted（shell。termtext は注釈の色）
+%%   \colorlet{codekeyword}{…} のように定義すれば、そちらが使われる。
+%%   KKluaverb の命令（\KKverb|…|、\KKvSetMap など）はそのまま使える。
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesExplPackage{kkbeamer-code}{2026-12-17}{0.2.0}
+  {kkbeamer: code boxes typeset raw with KKluaverb}
+\RequirePackage{KKluaverb}
+\RequirePackage{tcolorbox}
+
+\msg_new:nnn { kkbeamer } { unknown-code-highlight }
+  { Unknown~code~highlight~'#1'.~Define~it~with~\token_to_str:N \kkbNewCodeHighlight. }
+\msg_new:nnn { kkbeamer } { code-mark-range }
+  { Invalid~line~range~'#1'~in~'mark~lines'.~Write~n~or~n-m~(for~example~1-3/accent). }
+
+%% ---------------------------------------------------------------------------
+%% 行の書き換え（KKluaverb の読み込みより前に走る）
+%% ---------------------------------------------------------------------------
+\lua_now:n
+  { dofile(kpse.find_file("kkbeamer-code.lua","tex")~or~kpse.find_file("kkbeamer-code.lua","lua")) }
+\cs_new_protected:Npn \kkbeamer@codeunknown #1
+  { \msg_error:nnn { kkbeamer } { unknown-code-highlight } {#1} }
+
+%% ---------------------------------------------------------------------------
+%% 箱の仕組み
+%% ---------------------------------------------------------------------------
+\NewDocumentCommand \kkbNewCodeBox { O{} m +m }
+  {
+    \kkbNewBox [#1] {#2} { kkb~rawcode , #3 }
+    \lua_now:e { kkbeamer.code.register("\lua_escape:e {#2}") }
+  }
+\NewDocumentCommand \kkbNewCodeHighlight { m +m }
+  { \lua_now:e { KKLuaVerb.set_preset("\lua_escape:e {#1}", \exp_not:n {#2}) } }
+
+%% 行番号の欄: 幅を code font の字で測って \leftskip にする（地の書体で測ると、code font を
+%% 小さくしたとき欄だけ広く空く）
+\dim_new:N \l__kkbeamer_code_tmp_dim
+\dim_new:N \g__kkbeamer_code_num_dim
+\cs_new_protected:Npn \kkbeamer@codenumskip
+  {
+    \group_begin:
+      \kkbeamer@codefont
+      \kkbeamer_to_dim:NV \l__kkbeamer_code_tmp_dim \kkbeamer@codenumwidth
+      \dim_gset_eq:NN \g__kkbeamer_code_num_dim \l__kkbeamer_code_tmp_dim
+    \group_end:
+    \skip_set:Nn \leftskip { \g__kkbeamer_code_num_dim }
+  }
+
+%% 和欧間の空き（luatexja が読まれているときだけ）
+\cs_new_protected:Npn \kkbeamer@codexspacing
+  {
+    \cs_if_exist:NT \ltjsetparameter
+      { \exp_args:Ne \ltjsetparameter { autoxspacing = \kkbeamer@codexsp } }
+  }
+
+%% 行の印とはみ出しの検査（箱の中の段落を閉じた直後に、縦の並びを Lua で調べる）
+\box_new:N \l__kkbeamer_code_mark_box
+\dim_new:N \l__kkbeamer_code_markwd_dim
+\dim_new:N \l__kkbeamer_code_markin_dim
+\seq_new:N \l__kkbeamer_code_item_seq
+\seq_new:N \l__kkbeamer_code_range_seq
+\tl_new:N \l__kkbeamer_code_color_tl
+\tl_new:N \l__kkbeamer_code_from_tl
+\tl_new:N \l__kkbeamer_code_to_tl
+\cs_generate_variant:Nn \seq_set_split:Nnn { NnV }
+\prg_generate_conditional_variant:Nnn \regex_match:nn { nV } { TF }
+\prg_generate_conditional_variant:Nnn \tl_if_blank:n { V } { T }
+\cs_new_protected:Npn \kkbeamer@codelines
+  {
+    \lua_now:n { kkbeamer.code.lines_begin() }
+    \kkbeamer_to_dim:NV \l__kkbeamer_code_markwd_dim \kkbeamer@markwidth
+    \kkbeamer_to_dim:NV \l__kkbeamer_code_markin_dim \kkbeamer@markinset
+    \exp_args:No \clist_map_inline:nn { \kkbeamer@marklines }
+      { \__kkbeamer_code_mark:n {##1} }
+    %% 印の左端を、行の箱の左端（本文の左端）から外枠の左端 + mark inset まで戻す
+    \lua_now:e
+      {
+        kkbeamer.code.lines_end(
+          \dim_to_decimal_in_sp:n
+            { \kvtcb@left@rule + \kvtcb@boxsep + \kvtcb@leftupper - \l__kkbeamer_code_markin_dim } ,
+          \dim_to_decimal_in_sp:n { 2 \kkbunit } )
+      }
+  }
+%% 1つの項目「範囲/色」: 範囲を n か n-m に分け、色の箱を作って Lua に渡す
+\cs_new_protected:Npn \__kkbeamer_code_mark:n #1
+  {
+    \seq_set_split:Nnn \l__kkbeamer_code_item_seq { / } {#1}
+    \seq_pop_left:NN \l__kkbeamer_code_item_seq \l_tmpa_tl
+    \seq_pop_left:NNF \l__kkbeamer_code_item_seq \l__kkbeamer_code_color_tl
+      { \tl_clear:N \l__kkbeamer_code_color_tl }
+    \tl_if_blank:VT \l__kkbeamer_code_color_tl
+      { \tl_set:Nn \l__kkbeamer_code_color_tl { accent } }
+    \seq_set_split:NnV \l__kkbeamer_code_range_seq { - } \l_tmpa_tl
+    \seq_pop_left:NN \l__kkbeamer_code_range_seq \l__kkbeamer_code_from_tl
+    \seq_pop_left:NNF \l__kkbeamer_code_range_seq \l__kkbeamer_code_to_tl
+      { \tl_set_eq:NN \l__kkbeamer_code_to_tl \l__kkbeamer_code_from_tl }
+    \regex_match:nVTF { \A \d+ \Z } \l__kkbeamer_code_from_tl
+      {
+        \regex_match:nVTF { \A \d+ \Z } \l__kkbeamer_code_to_tl
+          { \__kkbeamer_code_mark_put: }
+          { \msg_error:nnn { kkbeamer } { code-mark-range } {#1} }
+      }
+      { \msg_error:nnn { kkbeamer } { code-mark-range } {#1} }
+  }
+\cs_new_protected:Npn \__kkbeamer_code_mark_put:
+  {
+    %% 色は内側の組で戻す（\color の戻しは組の後に入るので、箱の直下に書くと箱の外に出る）
+    \hbox_set:Nn \l__kkbeamer_code_mark_box
+      { { \color { \l__kkbeamer_code_color_tl } \vrule width \l__kkbeamer_code_markwd_dim } }
+    \lua_now:e
+      {
+        kkbeamer.code.lines_mark( \l__kkbeamer_code_from_tl , \l__kkbeamer_code_to_tl ,
+          \int_value:w \l__kkbeamer_code_mark_box )
+      }
+  }
+\ExplSyntaxOff
+
+%% 色分けの組が使う色名を、定義されていなければ箱の中だけ役割の色で補う
+\def\kkbeamer@codecolorfallback#1#2{\@ifundefinedcolor{#1}{\colorlet{#1}{#2}}{}}
+\def\kkbeamer@codecolorfallbacks{%
+  \kkbeamer@codecolorfallback{codekeyword}{accentstrong}%
+  \kkbeamer@codecolorfallback{codefunction}{infostrong}%
+  \kkbeamer@codecolorfallback{codeprompt}{accent}%
+  \kkbeamer@codecolorfallback{termtext}{muted}}
+
+\tcbset{
+  kkb code font/.store in = \kkbeamer@codefont,
+  kkb code color/.store in = \kkbeamer@codecolor,
+  kkb code number color/.store in = \kkbeamer@codenumcolor,
+  kkb code number width/.store in = \kkbeamer@codenumwidth,
+  kkb code highlight/.store in = \kkbeamer@codehl,
+  kkb code mark lines/.store in = \kkbeamer@marklines,
+  kkb code mark width/.store in = \kkbeamer@markwidth,
+  kkb code mark inset/.store in = \kkbeamer@markinset,
+  code font/.style = {kkb code font={#1}},
+  code color/.style = {kkb code color={#1}},
+  number color/.style = {kkb code number color={#1}},
+  number width/.style = {kkb code number width={#1}},
+  highlight/.style = {kkb code highlight={#1}},
+  mark lines/.style = {kkb code mark lines={#1}},
+  mark width/.style = {kkb code mark width={#1}},
+  mark inset/.style = {kkb code mark inset={#1}},
+  autoxspacing/.is choice,
+  autoxspacing/.default = true,
+  autoxspacing/true/.code = {\def\kkbeamer@codexsp{true}},
+  autoxspacing/false/.code = {\def\kkbeamer@codexsp{false}},
+  numbers/.style = {before upper app={\kkbeamer@codenumskip}},
+  %% 名前は kkb rawcode（kkb code は行内の箱 \code の名前と重なるため使わない）
+  kkb rawcode/.style = {
+    code font=\ttfamily, code color=ink, number color=muted, number width=2.4em, highlight=none,
+    autoxspacing=false, mark lines={}, mark width=5, mark inset=8,
+    %% 箱の中身はコードなので、地の書体も code font にする（行送りも code font のものになる）
+    fontupper=\kkbeamer@codefont,
+    before upper app={%
+      \kkbeamer@codecolorfallbacks
+      \KKvOpChange{font=\kkbeamer@codefont, color=\kkbeamer@codecolor}%
+      \KKvLNChange{font=\kkbeamer@codefont, color=\kkbeamer@codenumcolor, size=\relax}%
+      \directlua{kkbeamer.code.push("\luaescapestring{\kkbeamer@codehl}")}%
+      \kkbeamer@codexspacing
+      \parskip=0pt\relax},
+    after upper pre={\par\kkbeamer@codelines\directlua{kkbeamer.code.pop()}},
+  },
+}
+\endinput

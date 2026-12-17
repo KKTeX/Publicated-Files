@@ -1,0 +1,82 @@
+% look=ivory の絵を主にしたページ（kkbphotopage）と \kkbcoverimage の検査。
+% 4つの型が組めること、絵が枠を覆い（はみ出しは切る）、題と本文が決まった位置に来ることを、
+% 位置の印（\pdfsavepos 相当の zref-savepos）で確かめる。用紙 powerpoint（960×540bp）なので 1 単位 = 1bp。
+% 画像は TeX Live の mwe の見本（example-image-a、4:3）。log に「KKTEST PASS/FAIL ...」を出す。
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{geometry/paper=powerpoint, look=ivory}
+\usepackage{zref-savepos}
+\newcommand\pos[1]{\zsavepos{#1-\thepage}}
+
+\makeatletter
+\ExplSyntaxOn
+\fp_const:Nn \c__test_sp_per_bp_fp { 65536 * 72.27 / 72 }
+\seq_new:N \g__test_checks_seq
+\int_new:N \g__test_fail_int
+\int_new:N \g__test_pass_int
+% \expect{印}{x|y}{期待値（bp。y は用紙上端から）}{許容（bp）}
+\NewDocumentCommand \expect { m m m m }
+  { \seq_gput_right:Nx \g__test_checks_seq { { #1-\thepage } { #2 } { \fp_eval:n {#3} } { #4 } } }
+\cs_new_protected:Npn \__test_check:nnnn #1#2#3#4
+  {
+    \zref@ifrefundefined {#1}
+      {
+        \int_gincr:N \g__test_fail_int
+        \iow_term:n { KKTEST~FAIL~#1~#2~expected=#3~measured=undefined }
+      }
+      {
+        \fp_set:Nn \l_tmpa_fp
+          {
+            \str_if_eq:nnTF {#2} { x }
+              { \zposx {#1} / \c__test_sp_per_bp_fp }
+              { 540 - \zposy {#1} / \c__test_sp_per_bp_fp }
+          }
+        \fp_compare:nNnTF { abs ( \l_tmpa_fp - (#3) ) } < { #4 }
+          { \int_gincr:N \g__test_pass_int \tl_set:Nn \l_tmpa_tl { PASS } }
+          { \int_gincr:N \g__test_fail_int \tl_set:Nn \l_tmpa_tl { FAIL } }
+        \iow_term:x
+          { KKTEST~\l_tmpa_tl \c_space_tl #1~#2~expected=#3~measured=\fp_eval:n { round(\l_tmpa_fp,2) } }
+      }
+  }
+\AtEndDocument
+  {
+    \seq_map_inline:Nn \g__test_checks_seq { \__test_check:nnnn #1 }
+    \iow_term:x
+      { KKTEST~SUMMARY~pass=\int_use:N \g__test_pass_int \c_space_tl fail=\int_use:N \g__test_fail_int }
+  }
+\ExplSyntaxOff
+\makeatother
+
+\begin{document}
+
+% 1. full: 全面に敷き、題は左下（左余白 72、下から 72 が題の箱の下端）
+\begin{kkbphotopage}{example-image-a}{\pos{title}全面の型}
+  \expect{title}{x}{72}{.5}
+\end{kkbphotopage}
+
+% 2. split: 右半分に絵、左に題（題の箱の左端は左余白）
+\begin{kkbphotopage}[layout=split]{example-image-a}{\pos{title}左右分割}
+  \pos{body}本文
+  \expect{title}{x}{72}{.5}  \expect{body}{x}{72}{.5}
+\end{kkbphotopage}
+
+% 3. band: 上の帯（高さ 230）の下 48 から題
+\begin{kkbphotopage}[layout=band, height=230]{example-image-a}{\pos{title}上の帯}
+  \expect{title}{x}{72}{.5}
+\end{kkbphotopage}
+
+% 4. center: 題は下から 72 の中央
+\begin{kkbphotopage}[layout=center, kkb={color/scheme=light}]{example-image-a}{中央の型}
+\end{kkbphotopage}
+
+% 5. 相対長さで寸法を渡す（帯の高さ = 用紙の高さの 0.4、split の比 0.6）と \kkbcoverimage
+\begin{kkbphotopage}[layout=band, height=.4\paperheight]{example-image-a}{\pos{title}相対長さの帯}
+  \expect{title}{x}{72}{.5}
+\end{kkbphotopage}
+\begin{kkbphotopage}[layout=split, ratio=.6]{example-image-a}{比 0.6}
+\end{kkbphotopage}
+\begin{frame}{覆う絵}
+  \pos{img}\kkbcoverimage[round=16, focus=.3/.5]{.5\kkbbodywidth}{.5\kkbbodyheight}{example-image-a}\pos{imgend}
+  \expect{img}{x}{72}{.5}  \expect{imgend}{x}{72 + (960 - 144) / 2}{.5}
+\end{frame}
+\end{document}

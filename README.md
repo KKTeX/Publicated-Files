@@ -10,6 +10,7 @@ sectioncustomize_pub/ 見出しのカスタマイズ（sectioncustomize0）
 tests/                回帰テストと出力
 Qiita/                解説記事の再現用 LaTeX と PDF
 tikzify/              図版を TikZ に起こす Claude Code 用スキル
+kkbeamer/             カスタム性を優先した beamer テーマ（LuaLaTeX）
 ```
 
 ## 収録パッケージ
@@ -65,6 +66,18 @@ tikzify/              図版を TikZ に起こす Claude Code 用スキル
 | ファイル | パッケージ名 | 概要 |
 | --- | --- | --- |
 | `sectioncustomize0.sty` | `sectioncustomize0` | `tikz` (shadows.blur) と `tcolorbox`、`needspace` を用いた section〜chapter の見出し装飾。 |
+
+## beamer テーマ
+
+### `kkbeamer/`
+LuaLaTeX 専用の beamer テーマです。用紙と余白、書体、色、見出し、箱、コードの枠を
+`\kkbeamersetup{<モジュール>={キー=値}}` で決め、フレームごとに `kkb={…}` で上書きできます。
+見た目の一揃え `look=ivory`（Anthropic のサイトや発表画像の見た目に寄せた非公式の作例）を同梱しています。
+使い方と必要な書体は [`kkbeamer/README.md`](kkbeamer/README.md) にあります。
+
+```sh
+bash kkbeamer/tools/build.sh --render kkbeamer/examples/ivory-demo.tex
+```
 
 ## Claude Code 用スキル
 

@@ -1,0 +1,183 @@
+% look=ivory の見本: anthropic.com / claude.com の見出しと箱の型に寄せた作例。
+% 見出しは「レイアウト + 飾り」、箱は tcolorbox の型。どちらも kkb={...} で1枚ずつ替えられる。
+% スライドの作法: 1枚に言うことは1つ、本文 24 単位以上、灰色の二次ラベルは控える、
+% 余白は \kkbgap の刻み、揃えは左（扉と問いのスライドだけ中央）、見出しは短く1行。
+% 和文の見出しは文節の切れ目でだけ改行する（heading/phrase-break）。
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{geometry/paper=16:9, look=ivory}
+
+% 絵（表紙・章の扉・アイコン）は画像生成で描いたもの（examples/images）
+\setbeamertemplate{title page}[talk]
+\title{見出しと箱を\\型にする}
+\author{kkbeamer}
+\institute{look = ivory}
+\date{December 17, 2026}
+\titlegraphic{\includegraphics[height=.8\paperheight]{images/cover}}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+\begin{frame}{今日の流れ}
+  \kkbagenda{見出しの型, 箱の型, 黒地とアクセント}
+\end{frame}
+
+\kkbsectionart[oat]{images/door-headings}
+\section{見出しの型}
+\begin{frame}[plain]\sectionpage\end{frame}
+
+\begin{frame}{\lead{見出しは2層} レイアウトと飾り}
+  \begin{kkbgrid}[raster columns=2]
+    \begin{card}[title=レイアウト]
+      部品の置き場所を決める
+    \end{card}
+    \begin{card}[title=飾り]
+      部品の位置を使って描く
+    \end{card}
+  \end{kkbgrid}
+\end{frame}
+
+\begin{frame}[kkb={heading={style=ivory-bar, meta={December 17, 2026}}}]{飾りだけ差し替える}
+  \begin{kkbgrid}[raster columns=4]
+    \begin{tile}[title=ivory]章の番号と罫線\end{tile}
+    \begin{tile}[title=ivory-bar]罫線で挟んだ帯\end{tile}
+    \begin{tile}[title=ivory-sans]右にメタ情報の欄\end{tile}
+    \begin{tile}[title=ivory-title]章ナビなし\end{tile}
+  \end{kkbgrid}
+\end{frame}
+
+\begin{frame}[kkb={heading={style=ivory-sans,
+    meta={\kkbrow{Style}{ivory-sans}\kkbrow{Layout}{left}}}}]{記事の題とメタ情報}
+  \begingroup\rmfamily\kkbfontsize{28}[1.45]
+  題はサンセリフ、続くリード文は明朝で組む。右の欄は罫線で区切った行。\par
+  \endgroup
+\end{frame}
+
+\begin{frame}[kkb={heading/style=lede}]{\lead{見出しと箱は型として持ち} 1枚ずつ差し替えられる}
+  \button[primary]{はじめる}\hspace{16\kkbunit}\button{型の一覧}
+\end{frame}
+
+\kkbsectionart[cactus]{images/door-boxes}
+\section{箱の型}
+\begin{frame}[plain]\sectionpage\end{frame}
+
+\begin{frame}{番号付きの3列}
+  \begin{kkbgrid}
+    \begin{step}[icon=images/icon-layout, title=レイアウト]部品の置き場所を決める\end{step}
+    \begin{step}[icon=images/icon-ornament, title=飾り]名前を並べて重ねる\end{step}
+    \begin{step}[icon=images/icon-override, title=上書き]1枚だけ替える\end{step}
+  \end{kkbgrid}
+\end{frame}
+
+\begin{frame}{組み直しにかかる時間}
+  \begin{kkbbench}[hero=2]
+    方法 & 段落ごと & ページごと & 全部 \\
+    1文字の修正 & \win 34 ms & 240 ms & 1.3 s \\
+    段落の追加 & \win 41 ms & 260 ms & 1.3 s \\
+    図の差し替え & 120 ms & \rival 95 ms & 1.4 s \\
+  \end{kkbbench}
+  \kkbcaption*{見本のための仮の値.}{主役の列を clay の線で囲み、勝ったセルだけ塗る。}
+\end{frame}
+
+\begin{frame}{ページ数と時間}
+  %% グラフは枠で囲まず地にじかに置く（発表画像と同じ）。左端を本文の左にそろえる
+  \noindent
+    \begin{tikzpicture}
+      \begin{axis}[kkb chart, width=659\kkbunit, height=180\kkbunit,
+          xmin=0, xmax=80, ymin=0, ymax=1400, xtick={10,20,40,80}, ytick={0,700,1400},
+          xlabel={ページ数}, ylabel={ms}]
+        \addplot[kkb series=chartgray] coordinates {(10,180) (20,340) (40,690) (80,1300)}
+          \kkbendlabel{全部};
+        \addplot[kkb series=clay] coordinates {(10,30) (20,32) (40,34) (80,36)}
+          \kkbendlabel{段落ごと};
+      \end{axis}
+    \end{tikzpicture}
+  \kkbcaption*{見本のための仮の値.}{段落ごとなら、ページが増えても速いまま。}
+\end{frame}
+
+\begin{frame}{引用は2つの型}
+  \begin{columns}[T]
+    \begin{column}{.48\textwidth}
+      \begin{quotebox}[title=kkbeamer, source={利用者}{スライドを作る人}]
+        飾りだけ差し替えても全体が崩れない。”
+      \end{quotebox}
+    \end{column}
+    \begin{column}{.46\textwidth}
+      \begin{blockquote}
+        箱の色は役割の色名なので、地を替えるだけで黒地にもなる。
+      \end{blockquote}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{図と説明}
+  %% 図も枠で囲まない。3つの箱で本文の幅いっぱいに渡す（箱は線を含めて約 182 なので、間は 135）
+  \noindent
+    \begin{tikzpicture}[node distance=135\kkbunit]
+      \node[kkb fig box] (l) {レイアウト};
+      \node[kkb fig hero, right=of l] (n) {ノード};
+      \node[kkb fig box, right=of n] (d) {飾り};
+      \draw[kkb fig arrow] (l) -- (n);
+      \draw[kkb fig arrow] (n) -- (d);
+    \end{tikzpicture}
+  \kkbcaption*{見出しの仕組み.}{飾りはノードの位置を使って描く。}
+\end{frame}
+
+\begin{frame}{コードの枠とターミナル}
+  %% 端末の入力の行が収まるよう、右の段を広くとる（360 + 間 24 + 432 = 本文の幅 816）
+  \begin{columns}[T]
+    \begin{column}{360\kkbunit}
+\begin{codeblock}[title=deck.tex, highlight=tex]
+\begin{frame}[kkb={
+  heading/style=lede}]
+  % 1枚だけ替える
+\end{frame}
+\end{codeblock}
+    \end{column}
+    \begin{column}{432\kkbunit}
+\begin{terminal}[title=zsh]
+> bash tools/build.sh deck.tex
+OK  deck  (16 pages)
+\end{terminal}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{アプリの窓と会話}
+  \begin{window}[title=Claude, width=.72\textwidth]
+    \begin{bubble}
+      見出しの飾りだけ変えたい
+    \end{bubble}
+    \begin{reply}
+      \code{heading/decorations} を書き替えます。
+    \end{reply}
+  \end{window}
+\end{frame}
+
+\begin{frame}[kkb={color/scheme=dark, heading={style=statement, eyebrow={\kkbcaps{Question}}}}]{飾りはどこまで\\レイアウトはどこから}
+\end{frame}
+
+\kkbsectionart{images/door-accent}
+\section{黒地とアクセント}
+\begin{frame}[plain]\sectionpage\end{frame}
+
+\begin{frame}[kkb={color/scheme=dark}]{黒地でも同じ型}
+  \begin{kkbgrid}
+    \begin{card}[title=card]面は panel\end{card}
+    \begin{step}[title=step]罫線は line\end{step}
+    \begin{card}[title=chip]\chip{chip} \badge{NEW}\end{card}
+  \end{kkbgrid}
+\end{frame}
+
+\begin{frame}[kkb={color={accent=29AEA7, accentstrong=10706B, accentsoft=C7F1EF, clay=29AEA7}}]{アクセントだけティールに替える}
+  \begin{kkbbench}[hero=2, head=.4]
+    方法 & 段落ごと & 全部 \\
+    1文字の修正 & \win 34 ms & 1.3 s \\
+    段落の追加 & \win 41 ms & 1.3 s \\
+  \end{kkbbench}
+\end{frame}
+
+\end{document}

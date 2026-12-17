@@ -1,0 +1,53 @@
+% color の見本: 3つの配色と自分の配色を、白地と黒地で並べる。
+% 役割の色は xcolor の色名なので、TikZ の fill=accentsoft などでそのまま使っている。
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\usepackage{tikz}
+\kkbeamersetup{
+  geometry = { paper = 16:9, margin = {left=56, right=56}, head = 32, title-gap = 20 },
+}
+% 見本の側の飾り（kkbeamer は frametitle に触らない）。色名で渡すので配色に追随する
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{frametitle}{fg=accentstrong}
+\setbeamertemplate{frametitle}{\usebeamerfont{frametitle}\usebeamercolor[fg]{frametitle}\insertframetitle}
+
+% 自分の配色: accent と info だけ書けば、淡色や濃色は default の式で作られる
+\kkbNewColorPalette{rose}{accent = C2185B, info = 00897B}
+
+\newcommand\swatch[1]{%
+  \begin{tikzpicture}[baseline=(b.base)]
+    \fill[#1, draw=line, line width=.4pt, rounded corners=3pt] (0,0) rectangle (1.55,.8);
+    \node[anchor=north, inner sep=2pt, font=\scriptsize, text=muted] (b) at (.775,0) {#1};
+  \end{tikzpicture}}
+\newcommand\swatches{%
+  \swatch{ink}\hfill\swatch{muted}\hfill\swatch{surface}\hfill\swatch{panel}\hfill\swatch{line}\hfill
+  \swatch{accent}\hfill\swatch{accentstrong}\par\medskip
+  \swatch{accentsoft}\hfill\swatch{info}\hfill\swatch{infosoft}\hfill\swatch{alert}\hfill
+  \swatch{alertsoft}\hfill\swatch{highlight}\hfill\swatch{highlightsoft}\par}
+\newcommand\sample{%
+  \begin{tikzpicture}[every node/.style={inner sep=6pt}]
+    \node[fill=panel, draw=line, rounded corners=4pt, text=ink, text width=5.4cm, anchor=north west]
+      (card) at (0,0) {\textcolor{accentstrong}{\bfseries カードの見出し}\\[2pt]
+        本文の文字は ink、地は panel、枠は line};
+    \node[fill=alertsoft, text=alert, rounded corners=4pt, anchor=north west, text width=5cm]
+      (note) at ([xshift=.5cm]card.north east) {\bfseries 注意\quad\normalfont 警告は alert と alertsoft};
+    \node[fill=accentsoft, text=accentstrong, rounded corners=9pt, anchor=north west] (c1)
+      at ([yshift=-.3cm]note.south west) {チップ};
+    \node[fill=infosoft, text=info, rounded corners=9pt, anchor=west] (c2) at ([xshift=6pt]c1.east) {補足};
+    \node[fill=accent, text=surface, rounded corners=9pt, anchor=west] at ([xshift=6pt]c2.east) {強い};
+    \node[anchor=north west, text=ink, inner xsep=0pt] at ([yshift=-.5cm]card.south west)
+      {大事なところに \tikz[baseline]\node[fill=highlightsoft, inner sep=2pt, anchor=base]{印を付ける};
+       \textcolor{muted}{（控えめな文字は muted）}};
+  \end{tikzpicture}}
+\newcommand\demo{\swatches\bigskip\bigskip\sample}
+
+\begin{document}
+\begin{frame}{default（白地）}\demo\end{frame}
+\begin{frame}[kkb={color/scheme=dark}]{default（黒地）}\demo\end{frame}
+\begin{frame}[kkb={color/palette=texconf2026}]{texconf2026（白地）}\demo\end{frame}
+\begin{frame}[kkb={color={palette=texconf2026, scheme=dark}}]{texconf2026（黒地）}\demo\end{frame}
+\begin{frame}[kkb={color/palette=kkbookmaker}]{kkbookmaker（白地）}\demo\end{frame}
+\begin{frame}[kkb={color={palette=kkbookmaker, scheme=dark}}]{kkbookmaker（黒地）}\demo\end{frame}
+\begin{frame}[kkb={color/palette=rose}]{自分の配色 rose（accent と info だけ指定）}\demo\end{frame}
+\begin{frame}[kkb={color={palette=rose, scheme=dark}}]{自分の配色 rose（黒地）}\demo\end{frame}
+\end{document}

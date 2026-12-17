@@ -1,0 +1,611 @@
+%% kkbeamer-heading.sty — フレームタイトル（見出し）をレイアウトと飾りに分けて作る
+%%
+%% 見出しは2つの層でできている。
+%%   レイアウト  タイトル・小見出し（eyebrow）・副題をどこに置くか。\kkbNewHeadingLayout で名前を付ける
+%%   飾り        レイアウトが置いた部品の位置を使って描く TikZ のコード。\kkbNewHeadingDecoration で名前を付ける
+%% 飾りのコードでは、次の名前の TikZ ノードが使える（どれも四角形で、north west などの位置を持つ）。
+%%   title / eyebrow / subtitle   各部品（無いときは大きさ 0 のノード。\kkbheadingifeyebrow{有}{無}、
+%%                                \kkbheadingifsubtitle{有}{無} で分けられる）
+%%   content    部品全体を囲む四角形      heading  見出しの領域（余白込み）
+%%   page       用紙全体                  原点 (0,0) は見出しの領域の左上（本文の左端、上は head の位置）
+%%
+%% ■ キー（\kkbeamersetup{ heading = { ... } } または heading/<key> = ...。kkb={...} で1枚だけも可）
+%%   style = <名前>         \kkbNewHeadingStyle で名前を付けた heading のキーの組（レイアウト・飾り・書体など）
+%%   layout = <名前>        left（既定）/ center / right / side、または \kkbNewHeadingLayout で作ったもの
+%%   decorations = {<名前>, …}   描く飾り（書いた順に重ねる）。add-decorations で足す
+%%   draw = {<TikZ のコード>}     名前を付けずにその場で描く飾り（飾りの後に描く）
+%%   meta = <文字>          飾りに渡す自由な文字（日付・分類など）。飾りの中で \kkbheadingmeta で書き、
+%%                          \kkbheadingifmeta{有}{無} で分けられる。レイアウトは場所を取らない
+%%   eyebrow = <文字>       タイトルの上（または左）に置く小見出し。\kkbsectionlabel など
+%%   title-font / title-color、eyebrow-font / eyebrow-color、subtitle-font / subtitle-color
+%%                          色は xcolor の色名。空なら beamer の frametitle / framesubtitle の色
+%%   phrase-break = true | false   和文を文節の切れ目でだけ改行する（既定 true。\kkbphrasebreak と同じ）
+%%   max-lines = <数>       タイトルがこの行数を超えたら警告する（既定 0 = 調べない）。
+%%                          見出しを短く1行に保つための確認
+%%   レイアウトのキー（layout を書くと既定値に戻ってから、その名前の中身が入る）
+%%     align = left | center | right            eyebrow-position = above | left | none
+%%     subtitle-position = below | none          area = text（本文の幅）| page（用紙の幅）
+%%     valign = top | center | bottom            height = <最小の高さ>
+%%     padding = <値> または {top=, bottom=, left=, right=}
+%%     eyebrow-gap / eyebrow-width（left のときの欄の幅）/ subtitle-gap
+%%   寸法は単位なしなら \kkbunit 倍（geometry と同じ）。
+%%
+%% heading のキーを一度でも書くと、frametitle テンプレートを kkb に切り替える。
+%% 自分で \setbeamertemplate{frametitle}{...} を後に書けば、そちらが勝つ。
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesExplPackage{kkbeamer-heading}{2026-12-17}{0.1.0}
+  {kkbeamer: frame title as a layout plus TikZ decorations}
+
+\RequirePackage { tikz }
+\lua_now:n
+  { dofile(kpse.find_file("kkbeamer-heading.lua","tex")~or~kpse.find_file("kkbeamer-heading.lua","lua")) }
+
+%% ---------------------------------------------------------------------------
+%% 状態: すべてのキーの値を1つの prop に持つ（kkb={...} で控えて戻すため）
+%% ---------------------------------------------------------------------------
+\prop_new:N \l__kkbeamer_heading_prop
+\kkbeamer_register_state:N \l__kkbeamer_heading_prop
+
+\prop_const_from_keyval:Nn \c__kkbeamer_heading_layout_prop
+  {
+    align = left , eyebrow-position = above , subtitle-position = below ,
+    area = text , valign = top , height = 0 ,
+    padding-top = 0 , padding-bottom = 0 , padding-left = 0 , padding-right = 0 ,
+    eyebrow-gap = 8 , eyebrow-width = 120 , subtitle-gap = 6 ,
+  }
+\prop_const_from_keyval:Nn \c__kkbeamer_heading_text_prop
+  {
+    layout = left , eyebrow = {} , decorations = {} , draw = {} , meta = {} ,
+    phrase-break = true , max-lines = 0 ,
+    title-font = \usebeamerfont{frametitle} , title-color = {} ,
+    eyebrow-font = \usebeamerfont{framesubtitle} , eyebrow-color = {} ,
+    subtitle-font = \usebeamerfont{framesubtitle} , subtitle-color = {} ,
+  }
+\prop_map_inline:Nn \c__kkbeamer_heading_layout_prop
+  { \prop_put:Nnn \l__kkbeamer_heading_prop {#1} {#2} }
+\prop_map_inline:Nn \c__kkbeamer_heading_text_prop
+  { \prop_put:Nnn \l__kkbeamer_heading_prop {#1} {#2} }
+
+\cs_new:Npn \__kkbeamer_heading_item:n #1 { \prop_item:Nn \l__kkbeamer_heading_prop {#1} }
+
+\bool_new:N \g__kkbeamer_heading_used_bool
+\bool_new:N \g__kkbeamer_heading_active_bool
+\cs_new_protected:Npn \__kkbeamer_heading_put:nn #1#2
+  {
+    \prop_put:Nnn \l__kkbeamer_heading_prop {#1} {#2}
+    \bool_gset_true:N \g__kkbeamer_heading_used_bool
+  }
+\cs_generate_variant:Nn \__kkbeamer_heading_put:nn { nV , ne }
+
+\msg_new:nnn { kkbeamer } { unknown-heading-layout }
+  { Unknown~heading~layout~'#1'.~Known:~#2. }
+\msg_new:nnn { kkbeamer } { unknown-heading-decoration }
+  { Unknown~heading~decoration~'#1'.~Known:~#2. }
+
+%% ---------------------------------------------------------------------------
+%% レイアウトと飾りの登録
+%% ---------------------------------------------------------------------------
+\seq_new:N \g__kkbeamer_heading_layouts_seq
+\seq_new:N \g__kkbeamer_heading_decorations_seq
+
+%% \kkbNewHeadingStyle{<名前>}{<heading のキー>}: キーの組に名前を付ける（style=<名前> で入る）
+\NewDocumentCommand \kkbNewHeadingStyle { m +m }
+  {
+    \tl_gclear_new:c { g__kkbeamer_heading_style_ #1 _tl }
+    \tl_gset:cn { g__kkbeamer_heading_style_ #1 _tl } {#2}
+  }
+\msg_new:nnn { kkbeamer } { heading-lines }
+  { Frame~title~on~page~#1~takes~#2~lines~(max-lines~=~#3).~Shorten~it~to~fit~on~one~line. }
+\msg_new:nnn { kkbeamer } { unknown-heading-style }
+  { Unknown~heading~style~'#1'. }
+
+\NewDocumentCommand \kkbNewHeadingLayout { m +m }
+  {
+    \tl_gclear_new:c { g__kkbeamer_heading_layout_ #1 _tl }
+    \tl_gset:cn { g__kkbeamer_heading_layout_ #1 _tl } {#2}
+    \seq_if_in:NnF \g__kkbeamer_heading_layouts_seq {#1}
+      { \seq_gput_right:Nn \g__kkbeamer_heading_layouts_seq {#1} }
+  }
+
+%% \kkbNewHeadingDecoration{<名前>}[behind|front]{<TikZ のコード>}
+%%   behind は文字の後ろ（背景のレイヤー）に描く
+\NewDocumentCommand \kkbNewHeadingDecoration { m O{front} +m }
+  {
+    \tl_gclear_new:c { g__kkbeamer_heading_deco_ #1 _tl }
+    \str_if_eq:nnTF {#2} { behind }
+      { \tl_gset:cn { g__kkbeamer_heading_deco_ #1 _tl } { \scope [ on~background~layer ] #3 \endscope } }
+      { \tl_gset:cn { g__kkbeamer_heading_deco_ #1 _tl } { \scope #3 \endscope } }
+    \seq_if_in:NnF \g__kkbeamer_heading_decorations_seq {#1}
+      { \seq_gput_right:Nn \g__kkbeamer_heading_decorations_seq {#1} }
+  }
+
+\cs_new_protected:Npn \__kkbeamer_heading_layout:n #1
+  {
+    \tl_if_exist:cTF { g__kkbeamer_heading_layout_ #1 _tl }
+      {
+        \prop_map_inline:Nn \c__kkbeamer_heading_layout_prop
+          { \prop_put:Nnn \l__kkbeamer_heading_prop {##1} {##2} }
+        \__kkbeamer_heading_put:nn { layout } {#1}
+        \keys_set:nv { kkbeamer / heading } { g__kkbeamer_heading_layout_ #1 _tl }
+      }
+      {
+        \msg_error:nnne { kkbeamer } { unknown-heading-layout } {#1}
+          { \seq_use:Nn \g__kkbeamer_heading_layouts_seq { ,~ } }
+      }
+  }
+
+%% ---------------------------------------------------------------------------
+%% キー
+%% ---------------------------------------------------------------------------
+\keys_define:nn { kkbeamer }
+  { heading .code:n = \keys_set:nn { kkbeamer / heading } {#1} }
+
+\cs_new_protected:Npn \__kkbeamer_heading_padding:n #1
+  {
+    \tl_if_in:nnTF {#1} { = }
+      { \keys_set:nn { kkbeamer / heading / padding } {#1} }
+      {
+        \clist_map_inline:nn { top , bottom , left , right }
+          { \__kkbeamer_heading_put:nn { padding- ##1 } {#1} }
+      }
+  }
+
+\keys_define:nn { kkbeamer / heading / padding }
+  {
+    top    .code:n = \__kkbeamer_heading_put:nn { padding-top } {#1} ,
+    bottom .code:n = \__kkbeamer_heading_put:nn { padding-bottom } {#1} ,
+    left   .code:n = \__kkbeamer_heading_put:nn { padding-left } {#1} ,
+    right  .code:n = \__kkbeamer_heading_put:nn { padding-right } {#1} ,
+  }
+
+\keys_define:nn { kkbeamer / heading }
+  {
+    style .code:n =
+      \tl_if_exist:cTF { g__kkbeamer_heading_style_ #1 _tl }
+        { \keys_set:nv { kkbeamer / heading } { g__kkbeamer_heading_style_ #1 _tl } }
+        { \msg_error:nnn { kkbeamer } { unknown-heading-style } {#1} } ,
+    layout .code:n = \__kkbeamer_heading_layout:n {#1} ,
+    layout .value_required:n = true ,
+    decorations .code:n = \__kkbeamer_heading_put:nn { decorations } {#1} ,
+    add-decorations .code:n =
+      \__kkbeamer_heading_put:ne { decorations }
+        { \__kkbeamer_heading_item:n { decorations } , \exp_not:n {#1} } ,
+    draw .code:n = \__kkbeamer_heading_put:nn { draw } {#1} ,
+    eyebrow .code:n = \__kkbeamer_heading_put:nn { eyebrow } {#1} ,
+    meta .code:n = \__kkbeamer_heading_put:nn { meta } {#1} ,
+    align .choices:nn = { left , center , right }
+      { \__kkbeamer_heading_put:nV { align } \l_keys_choice_tl } ,
+    eyebrow-position .choices:nn = { above , left , none }
+      { \__kkbeamer_heading_put:nV { eyebrow-position } \l_keys_choice_tl } ,
+    subtitle-position .choices:nn = { below , none }
+      { \__kkbeamer_heading_put:nV { subtitle-position } \l_keys_choice_tl } ,
+    area .choices:nn = { text , page }
+      { \__kkbeamer_heading_put:nV { area } \l_keys_choice_tl } ,
+    valign .choices:nn = { top , center , bottom }
+      { \__kkbeamer_heading_put:nV { valign } \l_keys_choice_tl } ,
+    padding .code:n = \__kkbeamer_heading_padding:n {#1} ,
+  }
+\clist_map_inline:nn
+  {
+    height , padding-top , padding-bottom , padding-left , padding-right ,
+    eyebrow-gap , eyebrow-width , subtitle-gap ,
+    title-font , title-color , eyebrow-font , eyebrow-color , subtitle-font , subtitle-color ,
+    phrase-break , max-lines
+  }
+  {
+    \keys_define:nn { kkbeamer / heading }
+      { #1 .code:n = \__kkbeamer_heading_put:nn {#1} {##1} }
+  }
+
+%% heading を初めて書いたとき、frametitle テンプレートを kkb にする
+\cs_new_protected:Npn \__kkbeamer_heading_update:
+  {
+    \bool_if:NT \g__kkbeamer_heading_used_bool
+      {
+        \bool_if:NF \g__kkbeamer_heading_active_bool
+          {
+            \bool_gset_true:N \g__kkbeamer_heading_active_bool
+            \setbeamertemplate { frametitle } [ kkb ]
+          }
+      }
+  }
+\kkbeamer_register_update:n { \__kkbeamer_heading_update: }
+
+%% ---------------------------------------------------------------------------
+%% 章の番号と名前（eyebrow に使う）
+%% ---------------------------------------------------------------------------
+%% \kkbsectionnumber  2桁の章番号（01, 02, …）。章が無ければ空
+%% \kkbsectionlabel   「01  章の名前」。章が無ければ空。名前は短い題（\section[短い題]{長い題} の
+%%                    短い題。beamer の慣習どおりナビゲーション用の題で、\insertsectionhead と同じ）
+\cs_new:Npn \kkbsectionnumber
+  {
+    \int_compare:nNnT { \value { section } } > { 0 }
+      {
+        \int_compare:nNnT { \value { section } } < { 10 } { 0 }
+        \int_use:N \c@section
+      }
+  }
+\NewDocumentCommand \kkbsectionlabel { }
+  { \int_compare:nNnT { \value { section } } > { 0 } { \kkbsectionnumber \quad \insertsectionhead } }
+
+%% ---------------------------------------------------------------------------
+%% 組む: 部品を箱に入れて寸法を測り、位置を決めてから TikZ で置く
+%% ---------------------------------------------------------------------------
+\box_new:N \l__kkbeamer_heading_eyebrow_box
+\box_new:N \l__kkbeamer_heading_title_box
+\box_new:N \l__kkbeamer_heading_subtitle_box
+\bool_new:N \l__kkbeamer_heading_has_eyebrow_bool
+\bool_new:N \l__kkbeamer_heading_has_subtitle_bool
+\bool_new:N \l__kkbeamer_heading_side_bool
+\tl_new:N \l__kkbeamer_heading_tmp_tl
+\clist_new:N \l__kkbeamer_heading_decos_clist
+\tl_new:N \kkbeamer@hd@decorations
+
+%% TikZ 側（通常の catcode）に渡す寸法
+\clist_map_inline:nn
+  {
+    arealeft , areawd , H , contentleft , contenttop , contentwd , contentht ,
+    ex , ey , tx , ty , sx , sy ,
+    pt , pb , pl , pr , height , egap , ewd , sgap , colleft , colwd , stackht , tmp
+  }
+  { \dim_new:c { kkbeamer@hd@ #1 } }
+
+\cs_new_protected:Npn \__kkbeamer_heading_dim:nn #1#2
+  { \kkbeamer_to_dim:ce { kkbeamer@hd@ #1 } { \__kkbeamer_heading_item:n {#2} } }
+\cs_generate_variant:Nn \kkbeamer_to_dim:Nn { ce }
+
+%% 文字の書体と色（色が空なら beamer の色）
+%% 部品の色（部品の hbox の頭で決め、中身に引き継ぐ）
+\cs_new_protected:Npn \__kkbeamer_heading_color:nn #1#2
+  {
+    \tl_set:Ne \l__kkbeamer_heading_tmp_tl { \__kkbeamer_heading_item:n { #1-color } }
+    \tl_if_blank:VTF \l__kkbeamer_heading_tmp_tl
+      { \usebeamercolor [ fg ] {#2} }
+      { \color { \l__kkbeamer_heading_tmp_tl } }
+  }
+\cs_new_protected:Npn \__kkbeamer_heading_style:nn #1#2
+  {
+    \__kkbeamer_heading_item:n { #1-font }
+    \str_if_eq:eeTF { \__kkbeamer_heading_item:n { phrase-break } } { true }
+      { \kkbphrasebreak } { \kkbnophrasebreak }
+  }
+
+%% 部品の箱: \__kkbeamer_heading_part:Nnnn <箱> {<欄の幅>} {<色>} {<中身>}
+%%   欄の幅の minipage[t] で一度組み、各行の中身の自然な幅の最大（kkbeamer-heading.lua）を測って、
+%%   その幅の minipage[t] で組み直す。箱の幅は中身の幅になり、title.east などが字の端に来る。
+%%   中身が空なら幅は 0（小見出しは無いものとして扱われる）。
+%%   中身の \linewidth は、どちらの回も欄の幅にする（字の大きさを決める測り方がそろうように）。
+%%   varwidth を使わないのは、行を詰め直すときに luatexja が和文の約物の空きをもう一度入れるため。
+\box_new:N \l__kkbeamer_heading_measure_box
+\dim_new:N \l__kkbeamer_heading_natwd_dim
+\cs_new_protected:Npn \__kkbeamer_heading_part:Nnnn #1#2#3#4
+  {
+    \hbox_set:Nn \l__kkbeamer_heading_measure_box
+      {
+        \begin{minipage}[t]{#2}
+          \dim_set:Nn \linewidth {#2}
+          #4
+        \end{minipage}
+      }
+    \dim_set:Nn \l__kkbeamer_heading_natwd_dim
+      {
+        \lua_now:e
+          { tex.sprint ( kkbeamer.heading.natural_width ( \int_value:w \l__kkbeamer_heading_measure_box ) ) }
+        sp
+      }
+    \hbox_set:Nn #1
+      {
+        #3
+        \begin{minipage}[t]{ \l__kkbeamer_heading_natwd_dim }
+          \dim_set:Nn \linewidth {#2}
+          #4
+        \end{minipage}
+      }
+  }
+
+%% 揃えに応じた段落の揃え（varwidth の中）
+\cs_new_protected:Npn \__kkbeamer_heading_parshape:
+  {
+    \str_case_e:nn { \__kkbeamer_heading_item:n { align } }
+      {
+        { left }   { \raggedright }
+        { center } { \centering }
+        { right }  { \raggedleft }
+      }
+  }
+
+%% 欄の中での横位置: 左端 + (欄の幅 − 箱の幅) × 揃え
+\cs_new:Npn \__kkbeamer_heading_factor:
+  {
+    \str_case_e:nn { \__kkbeamer_heading_item:n { align } }
+      { { left } { 0 } { center } { 0.5 } { right } { 1 } }
+  }
+
+\cs_new:Npn \__kkbeamer_heading_total:N #1 { \box_ht:N #1 + \box_dp:N #1 }
+
+%% タイトルの行数: 1 + (高さ + 深さ) ÷ 行送り の整数部（1行の字の高さは行送りより小さい）
+\dim_new:N \g__kkbeamer_heading_bs_dim
+\cs_new_protected:Npn \__kkbeamer_heading_check_lines:
+  {
+    \int_compare:nNnT { 0 \__kkbeamer_heading_item:n { max-lines } } > { 0 }
+      {
+        \dim_compare:nNnT { \g__kkbeamer_heading_bs_dim } > { 0pt }
+          {
+            \int_set:Nn \l__kkbeamer_heading_lines_int
+              {
+                1 + \fp_to_int:n
+                  { floor ( \dim_to_fp:n { \__kkbeamer_heading_total:N \l__kkbeamer_heading_title_box }
+                            / \dim_to_fp:n { \g__kkbeamer_heading_bs_dim } ) }
+              }
+            \int_compare:nNnT { \l__kkbeamer_heading_lines_int }
+                > { \__kkbeamer_heading_item:n { max-lines } }
+              {
+                \msg_warning:nneee { kkbeamer } { heading-lines }
+                  { \int_use:N \c@page } { \int_use:N \l__kkbeamer_heading_lines_int }
+                  { \__kkbeamer_heading_item:n { max-lines } }
+              }
+          }
+      }
+  }
+\int_new:N \l__kkbeamer_heading_lines_int
+
+\cs_new_protected:Npn \__kkbeamer_heading_typeset:
+  {
+    %% 領域
+    \str_if_eq:eeTF { \__kkbeamer_heading_item:n { area } } { page }
+      {
+        \dim_set:Nn \kkbeamer@hd@arealeft { - \beamer@leftmargin }
+        \dim_set_eq:NN \kkbeamer@hd@areawd \paperwidth
+      }
+      {
+        \dim_zero:N \kkbeamer@hd@arealeft
+        \dim_set_eq:NN \kkbeamer@hd@areawd \textwidth
+      }
+    \__kkbeamer_heading_dim:nn { pt } { padding-top }
+    \__kkbeamer_heading_dim:nn { pb } { padding-bottom }
+    \__kkbeamer_heading_dim:nn { pl } { padding-left }
+    \__kkbeamer_heading_dim:nn { pr } { padding-right }
+    \__kkbeamer_heading_dim:nn { height } { height }
+    \__kkbeamer_heading_dim:nn { egap } { eyebrow-gap }
+    \__kkbeamer_heading_dim:nn { ewd } { eyebrow-width }
+    \__kkbeamer_heading_dim:nn { sgap } { subtitle-gap }
+    \dim_set:Nn \kkbeamer@hd@contentleft { \kkbeamer@hd@arealeft + \kkbeamer@hd@pl }
+    \dim_set:Nn \kkbeamer@hd@contentwd { \kkbeamer@hd@areawd - \kkbeamer@hd@pl - \kkbeamer@hd@pr }
+
+    %% 小見出し（eyebrow）
+    \bool_set_false:N \l__kkbeamer_heading_has_eyebrow_bool
+    \bool_set_false:N \l__kkbeamer_heading_side_bool
+    \box_clear:N \l__kkbeamer_heading_eyebrow_box
+    \str_if_eq:eeF { \__kkbeamer_heading_item:n { eyebrow-position } } { none }
+      {
+        \str_if_eq:eeTF { \__kkbeamer_heading_item:n { eyebrow-position } } { left }
+          {
+            \bool_set_true:N \l__kkbeamer_heading_side_bool
+            \dim_set_eq:NN \kkbeamer@hd@tmp \kkbeamer@hd@ewd
+          }
+          { \dim_set_eq:NN \kkbeamer@hd@tmp \kkbeamer@hd@contentwd }
+        \__kkbeamer_heading_part:Nnnn \l__kkbeamer_heading_eyebrow_box { \kkbeamer@hd@tmp }
+          { \__kkbeamer_heading_color:nn { eyebrow } { framesubtitle } }
+          {
+            \__kkbeamer_heading_style:nn { eyebrow } { framesubtitle }
+            \bool_if:NF \l__kkbeamer_heading_side_bool { \__kkbeamer_heading_parshape: }
+            \__kkbeamer_heading_item:n { eyebrow }
+          }
+        %% 中身が空（章の無い \kkbsectionlabel など）なら無いものとして扱う
+        \dim_compare:nNnT { \box_wd:N \l__kkbeamer_heading_eyebrow_box } > { 0pt }
+          { \bool_set_true:N \l__kkbeamer_heading_has_eyebrow_bool }
+      }
+    \bool_if:NF \l__kkbeamer_heading_has_eyebrow_bool
+      {
+        \box_clear:N \l__kkbeamer_heading_eyebrow_box
+        \bool_set_false:N \l__kkbeamer_heading_side_bool
+      }
+
+    %% タイトルと副題の欄
+    \bool_if:NTF \l__kkbeamer_heading_side_bool
+      {
+        \dim_set:Nn \kkbeamer@hd@colleft
+          { \kkbeamer@hd@contentleft + \kkbeamer@hd@ewd + \kkbeamer@hd@egap }
+        \dim_set:Nn \kkbeamer@hd@colwd
+          { \kkbeamer@hd@contentwd - \kkbeamer@hd@ewd - \kkbeamer@hd@egap }
+      }
+      {
+        \dim_set_eq:NN \kkbeamer@hd@colleft \kkbeamer@hd@contentleft
+        \dim_set_eq:NN \kkbeamer@hd@colwd \kkbeamer@hd@contentwd
+      }
+    \__kkbeamer_heading_part:Nnnn \l__kkbeamer_heading_title_box { \kkbeamer@hd@colwd }
+      { \__kkbeamer_heading_color:nn { title } { frametitle } }
+      {
+        \__kkbeamer_heading_style:nn { title } { frametitle }
+        \__kkbeamer_heading_parshape:
+        \dim_gset:Nn \g__kkbeamer_heading_bs_dim { \baselineskip }
+        \insertframetitle
+      }
+    \__kkbeamer_heading_check_lines:
+    \bool_set_false:N \l__kkbeamer_heading_has_subtitle_bool
+    \box_clear:N \l__kkbeamer_heading_subtitle_box
+    \str_if_eq:eeF { \__kkbeamer_heading_item:n { subtitle-position } } { none }
+      {
+        \tl_if_empty:NF \insertframesubtitle
+          {
+            \bool_set_true:N \l__kkbeamer_heading_has_subtitle_bool
+            \__kkbeamer_heading_part:Nnnn \l__kkbeamer_heading_subtitle_box { \kkbeamer@hd@colwd }
+              { \__kkbeamer_heading_color:nn { subtitle } { framesubtitle } }
+              {
+                \__kkbeamer_heading_style:nn { subtitle } { framesubtitle }
+                \__kkbeamer_heading_parshape:
+                \insertframesubtitle
+              }
+          }
+      }
+
+    %% 縦: 欄の高さ（上の小見出し + タイトル + 副題）と、部品全体の高さ
+    \dim_set:Nn \kkbeamer@hd@stackht
+      { \__kkbeamer_heading_total:N \l__kkbeamer_heading_title_box }
+    \bool_if:NT \l__kkbeamer_heading_has_subtitle_bool
+      {
+        \dim_add:Nn \kkbeamer@hd@stackht
+          { \kkbeamer@hd@sgap + \__kkbeamer_heading_total:N \l__kkbeamer_heading_subtitle_box }
+      }
+    \bool_if:NTF \l__kkbeamer_heading_has_eyebrow_bool
+      {
+        \bool_if:NTF \l__kkbeamer_heading_side_bool
+          {
+            \dim_set:Nn \kkbeamer@hd@contentht
+              {
+                \dim_max:nn { \kkbeamer@hd@stackht }
+                  { \__kkbeamer_heading_total:N \l__kkbeamer_heading_eyebrow_box }
+              }
+          }
+          {
+            \dim_set:Nn \kkbeamer@hd@contentht
+              {
+                \__kkbeamer_heading_total:N \l__kkbeamer_heading_eyebrow_box
+                + \kkbeamer@hd@egap + \kkbeamer@hd@stackht
+              }
+          }
+      }
+      { \dim_set_eq:NN \kkbeamer@hd@contentht \kkbeamer@hd@stackht }
+    \dim_set:Nn \kkbeamer@hd@H
+      {
+        \dim_max:nn { \kkbeamer@hd@height }
+          { \kkbeamer@hd@pt + \kkbeamer@hd@contentht + \kkbeamer@hd@pb }
+      }
+    \dim_set:Nn \kkbeamer@hd@contenttop
+      {
+        \kkbeamer@hd@pt +
+        \str_case_e:nn { \__kkbeamer_heading_item:n { valign } }
+          {
+            { top }    { 0pt }
+            { center } { ( \kkbeamer@hd@H - \kkbeamer@hd@pt - \kkbeamer@hd@pb - \kkbeamer@hd@contentht ) / 2 }
+            { bottom } { \kkbeamer@hd@H - \kkbeamer@hd@pt - \kkbeamer@hd@pb - \kkbeamer@hd@contentht }
+          }
+      }
+
+    %% 各部品の左上（y は下向きに正。TikZ 側で符号を反転する）
+    \dim_set_eq:NN \kkbeamer@hd@ty \kkbeamer@hd@contenttop
+    \bool_if:NT \l__kkbeamer_heading_has_eyebrow_bool
+      {
+        \dim_set_eq:NN \kkbeamer@hd@ey \kkbeamer@hd@contenttop
+        \bool_if:NTF \l__kkbeamer_heading_side_bool
+          { \dim_set_eq:NN \kkbeamer@hd@ex \kkbeamer@hd@contentleft }
+          {
+            \dim_set:Nn \kkbeamer@hd@ex
+              {
+                \kkbeamer@hd@colleft + \fp_to_dim:n
+                  {
+                    ( \kkbeamer@hd@colwd - \box_wd:N \l__kkbeamer_heading_eyebrow_box )
+                    * \__kkbeamer_heading_factor:
+                  }
+              }
+            \dim_add:Nn \kkbeamer@hd@ty
+              { \__kkbeamer_heading_total:N \l__kkbeamer_heading_eyebrow_box + \kkbeamer@hd@egap }
+          }
+      }
+    \bool_if:NF \l__kkbeamer_heading_has_eyebrow_bool
+      {
+        \dim_set_eq:NN \kkbeamer@hd@ex \kkbeamer@hd@colleft
+        \dim_set_eq:NN \kkbeamer@hd@ey \kkbeamer@hd@contenttop
+      }
+    \dim_set:Nn \kkbeamer@hd@tx
+      {
+        \kkbeamer@hd@colleft + \fp_to_dim:n
+          { ( \kkbeamer@hd@colwd - \box_wd:N \l__kkbeamer_heading_title_box ) * \__kkbeamer_heading_factor: }
+      }
+    \dim_set:Nn \kkbeamer@hd@sy
+      {
+        \kkbeamer@hd@ty + \__kkbeamer_heading_total:N \l__kkbeamer_heading_title_box
+        + \bool_if:NTF \l__kkbeamer_heading_has_subtitle_bool { \kkbeamer@hd@sgap } { 0pt }
+      }
+    \dim_set:Nn \kkbeamer@hd@sx
+      {
+        \kkbeamer@hd@colleft + \fp_to_dim:n
+          { ( \kkbeamer@hd@colwd - \box_wd:N \l__kkbeamer_heading_subtitle_box ) * \__kkbeamer_heading_factor: }
+      }
+
+    %% 飾り
+    \tl_clear:N \kkbeamer@hd@decorations
+    \clist_set:Ne \l__kkbeamer_heading_decos_clist { \__kkbeamer_heading_item:n { decorations } }
+    \clist_map_inline:Nn \l__kkbeamer_heading_decos_clist
+      {
+        \tl_if_exist:cTF { g__kkbeamer_heading_deco_ ##1 _tl }
+          { \tl_put_right:Nv \kkbeamer@hd@decorations { g__kkbeamer_heading_deco_ ##1 _tl } }
+          {
+            \msg_error:nnne { kkbeamer } { unknown-heading-decoration } {##1}
+              { \seq_use:Nn \g__kkbeamer_heading_decorations_seq { ,~ } }
+          }
+      }
+    \tl_put_right:Ne \kkbeamer@hd@decorations
+      { \exp_not:N \scope \__kkbeamer_heading_item:n { draw } \exp_not:N \endscope }
+
+    \kkbeamer@heading@picture
+  }
+\cs_new_eq:NN \kkbeamer@heading@typeset \__kkbeamer_heading_typeset:
+%% 飾りのコードの中で使える判定（小見出し・副題があるか）
+\NewDocumentCommand \kkbheadingifeyebrow { +m +m }
+  { \bool_if:NTF \l__kkbeamer_heading_has_eyebrow_bool {#1} {#2} }
+\NewDocumentCommand \kkbheadingmeta { } { \__kkbeamer_heading_item:n { meta } }
+\tl_new:N \l__kkbeamer_heading_meta_tl
+\NewDocumentCommand \kkbheadingifmeta { +m +m }
+  {
+    \prop_get:NnN \l__kkbeamer_heading_prop { meta } \l__kkbeamer_heading_meta_tl
+    \tl_if_blank:VTF \l__kkbeamer_heading_meta_tl {#2} {#1}
+  }
+\NewDocumentCommand \kkbheadingifsubtitle { +m +m }
+  { \bool_if:NTF \l__kkbeamer_heading_has_subtitle_bool {#1} {#2} }
+\cs_new_eq:NN \kkbeamer@hd@eyebrowbox \l__kkbeamer_heading_eyebrow_box
+\cs_new_eq:NN \kkbeamer@hd@titlebox \l__kkbeamer_heading_title_box
+\cs_new_eq:NN \kkbeamer@hd@subtitlebox \l__kkbeamer_heading_subtitle_box
+\ExplSyntaxOff
+
+%% ===========================================================================
+%% TikZ の側（通常の catcode）
+%% ===========================================================================
+%% ライブラリは通常の catcode で読む（expl3 の文法のままだと空白が消えて壊れる）
+\usetikzlibrary{backgrounds}
+\tikzset{
+  kkb heading/part/.style = {inner sep=0pt, outer sep=0pt, anchor=north west},
+  kkb heading/area/.style = {kkb heading/part, minimum width=#1},
+}
+\newcommand\kkbeamer@heading@picture{%
+  \begin{tikzpicture}
+    \useasboundingbox (0pt,0pt) rectangle (\textwidth,-\kkbeamer@hd@H);
+    \node[kkb heading/part, minimum width=\paperwidth, minimum height=\paperheight]
+      (page) at (-\beamer@leftmargin,\kkbeamer@headdim) {};
+    \node[kkb heading/part, minimum width=\kkbeamer@hd@areawd, minimum height=\kkbeamer@hd@H]
+      (heading) at (\kkbeamer@hd@arealeft,0pt) {};
+    \node[kkb heading/part, minimum width=\kkbeamer@hd@contentwd, minimum height=\kkbeamer@hd@contentht]
+      (content) at (\kkbeamer@hd@contentleft,-\kkbeamer@hd@contenttop) {};
+    \node[kkb heading/part] (eyebrow) at (\kkbeamer@hd@ex,-\kkbeamer@hd@ey) {\box\kkbeamer@hd@eyebrowbox};
+    \node[kkb heading/part] (title) at (\kkbeamer@hd@tx,-\kkbeamer@hd@ty) {\box\kkbeamer@hd@titlebox};
+    \node[kkb heading/part] (subtitle) at (\kkbeamer@hd@sx,-\kkbeamer@hd@sy) {\box\kkbeamer@hd@subtitlebox};
+    \kkbeamer@hd@decorations
+  \end{tikzpicture}}
+
+\defbeamertemplate{frametitle}{kkb}{%
+  \nointerlineskip\hbox{\kkbeamer@heading@typeset}}
+
+%% ---------------------------------------------------------------------------
+%% 既定のレイアウト
+%% ---------------------------------------------------------------------------
+\kkbNewHeadingLayout{left}{}
+\kkbNewHeadingLayout{center}{align=center}
+\kkbNewHeadingLayout{right}{align=right}
+\kkbNewHeadingLayout{side}{eyebrow-position=left}
+
+%% ---------------------------------------------------------------------------
+%% 既定の飾り（色は役割の色名なので、配色と白地・黒地に追随する）
+%% ---------------------------------------------------------------------------
+%% rule       見出しの領域の下端に、本文の幅いっぱいの細い罫線
+\kkbNewHeadingDecoration{rule}{%
+  \draw[line, line width=1\kkbunit] ([yshift=-.5\kkbunit]heading.south west) -- ([yshift=-.5\kkbunit]heading.south east);}
+%% underline  タイトルの下に短い太線
+\kkbNewHeadingDecoration{underline}{%
+  \fill[accent] ([yshift=-10\kkbunit]title.south west) rectangle ++(56\kkbunit,-4\kkbunit);}
+%% bar        部品全体の左に縦の太線
+\kkbNewHeadingDecoration{bar}{%
+  \fill[accent] ([xshift=-18\kkbunit]content.north west) rectangle ([xshift=-13\kkbunit]content.south west);}
+%% band       見出しの領域の後ろに、用紙の幅いっぱいの帯
+\kkbNewHeadingDecoration{band}[behind]{%
+  \fill[panel] (page.west |- heading.north) rectangle (page.east |- heading.south);}
+\endinput

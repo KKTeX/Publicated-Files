@@ -1,0 +1,367 @@
+%% 31–46  ページを TeX に組ませない・ブロックとチェックポイント（黒地。地の切り替えは本体で書く）
+
+%% 図の部品（ivory の kkb fig のスタイルの上に足す）
+%%   そのまま使う物は kkb fig box、組み直す物は kkb fig hero（clay）、
+%%   後ろで組み直した物・番号を付け直す物は eng redo（info の淡い地）
+\tikzset{
+  eng redo/.style  = {kkb fig box, fill=infosoft, draw=info},
+  eng mono/.style  = {font=\ttfamily\kkbfontsize{20/1.2}},
+  eng sans/.style  = {font=\sffamily\kkbfontsize{20/1.25}, text=ink, inner sep=0pt},
+  eng bold/.style  = {font=\sffamily\bfseries\kkbfontsize{20/1.25}, text=ink, inner sep=0pt},
+  eng row/.style   = {fill=chip, rounded corners=2\kkbunit},
+  eng page/.style  = {draw=figline, fill=figbox, line width=1.5\kkbunit, rounded corners=6\kkbunit},
+  eng limit/.style = {draw=clay, line width=1.5\kkbunit, dash pattern=on 6\kkbunit off 4\kkbunit},
+}
+%% 箱に1回だけ足すキーの組（kkbgrid の raster every box は型のスタイルより先に効くので、箱ごとに書く）
+\tcbset{
+  eng small icon/.style = {icon size=72\kkbunit, icon gap=16\kkbunit, top=16\kkbunit},
+  eng tight card/.style = {left=28\kkbunit, right=28\kkbunit, top=24\kkbunit, bottom=24\kkbunit,
+                           fonttitle=\normalfont\bfseries\kkbfontsize{25/1.25}},
+}
+
+%% 31  速さと正確さ
+\begin{frame}{速くても間違えないためには？}
+  \begin{kkbgrid}[every box={eng small icon}]
+    \begin{step}[icon=images/icon-quick, title=仮組み]即出し\end{step}
+    \begin{step}[icon=images/icon-patch, title=パッチ]TeX の本物の切れ端を貼る\end{step}
+    \begin{step}[icon=images/icon-final, title=正規版]フルコンパイルで生成した PDF\end{step}
+  \end{kkbgrid}
+  \noindent
+  \begin{tikzpicture}[x=\kkbunit, y=\kkbunit]
+    \node[eng sans, anchor=west] (fast) at (0,0) {速い};
+    \node[eng sans, anchor=east] (true) at (816,0) {正確};
+    \draw[kkb fig arrow, {Stealth[length=\kkbu{10}, width=\kkbu{9}]}-{Stealth[length=\kkbu{10}, width=\kkbu{9}]}]
+      ([xshift=16\kkbunit]fast.east) -- ([xshift=-16\kkbunit]true.west);
+  \end{tikzpicture}
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+\kkbsectionart[matcha]{images/door-engine}
+\section[ページは自前で組む]{Don't Let TeX Build the Pages}
+\begin{frame}[plain]\sectionpage\end{frame}
+
+%% 33  ページビルダを止める
+\begin{frame}{ページビルダを止める}
+  \begin{columns}[c]
+    \begin{column}{456\kkbunit}
+      \begin{tikzpicture}[x=\kkbunit, y=\kkbunit]
+        %% 普通のページ: 下の線（\vsize）を越えたら出力ルーチン
+        \draw[eng page] (10,-20) rectangle (170,-214);
+        \foreach \i in {0,...,5} \fill[eng row] (28,{-38-\i*26}) rectangle ++(124,-12);
+        \draw[eng limit] (0,-190) -- (180,-190);
+        \node[eng sans, anchor=north west] at (0,-238) {普通：あふれたら {\ttfamily\textbackslash output}};
+        %% 無限に高いページ: 上下に切れ目がない
+        \begin{scope}
+          \clip (296,-8) rectangle (424,-222);
+          \fill[figbox] (296,10) rectangle (424,-240);
+          \foreach \i in {0,...,9}
+            \fill[eng row] (314,{-6-\i*24}) rectangle ++(92,-12);
+          \foreach \i in {3,7} \fill[clay] (314,{-6-\i*24}) rectangle ++(92,-12);
+        \end{scope}
+        \foreach \x in {296,424} {
+          \draw[figline, line width=1.5\kkbunit] (\x,-20) -- (\x,-210);
+          \draw[figline, line width=1.5\kkbunit, dash pattern=on 4\kkbunit off 4\kkbunit] (\x,0) -- (\x,-20) (\x,-210) -- (\x,-230);}
+        \node[eng sans, anchor=north] at (360,-238) {無限に高いページ};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{336\kkbunit}
+      {\kkbfontsize{30}\code{\textbackslash vsize=\textbackslash maxdimen}}\par
+      \vspace{\kkbgap}
+      \kkbphrasebreak
+      ページの高さを max に\par
+      → あふれないので出力ルーチンが呼ばれない
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% 34  ガレーを渡す
+\begin{frame}{ガレーを丸ごと受け取る}
+  ガレーは行分割まで済んだ縦のリスト\kkbvgap
+  \begin{columns}[c]
+    \begin{column}{264\kkbunit}
+      \begin{card}[title=LuaLaTeX, left=24\kkbunit, right=24\kkbunit, top=24\kkbunit, bottom=24\kkbunit]
+        ブロックを組む\par\vspace{10\kkbunit}
+        JSON にする\par\vspace{10\kkbunit}
+        Node.js へ送る
+      \end{card}
+    \end{column}
+    \begin{column}{240\kkbunit}
+      %% 矢印は段の右へ 16 はみ出して右の箱に寄せる（幅には数えない）
+      \begin{tikzpicture}[x=\kkbunit, y=\kkbunit, trim right=240\kkbunit]
+        \foreach \t [count=\i] in {glyph run, glue, penalty, insert, float anchor, label} {
+          \node[eng mono, fill=chip, text=ink, rounded corners=14\kkbunit, minimum width=180\kkbunit,
+                minimum height=28\kkbunit, inner sep=0pt] (k\i) at (90,{-(\i-1)*34}) {\t};
+          \draw[kkb fig arrow] ([xshift=10\kkbunit]k\i.east) -- (256,{-(\i-1)*34});}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{264\kkbunit}
+      \begin{card}[title=Node.js, left=24\kkbunit, right=24\kkbunit, top=24\kkbunit, bottom=24\kkbunit]
+        ページに分ける\par\vspace{10\kkbunit}
+        脚注とフロートを置く\par\vspace{10\kkbunit}
+        ブラウザに描く
+      \end{card}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% 35  ページは JavaScript で
+\begin{frame}{ページは JavaScript で組み直す}
+  \begin{columns}[c]
+    \begin{column}{220\kkbunit}
+      \begin{tikzpicture}[x=\kkbunit, y=\kkbunit]
+        \draw[eng page] (10,0) rectangle (160,-230);
+        \foreach \i in {0,...,2} \fill[eng row] (26,{-18-\i*30}) rectangle ++(118,-14);
+        \draw[eng limit] (0,-180) -- (170,-180);
+        %% 残りの高さの目盛り
+        \fill[chip, rounded corners=6\kkbunit] (190,0) rectangle (218,-230);
+        \fill[clay, rounded corners=6\kkbunit] (190,0) rectangle (218,-94);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{572\kkbunit}
+      \kkbagenda{改ページの評価, 脚注の高さを引く, フロートの配置}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+\kkbsectionart[heather]{images/door-blocks}
+\section[ブロックとチェックポイント]{Blocks and Checkpoints}
+\begin{frame}[plain]\sectionpage\end{frame}
+
+%% 37  ソースをブロックに分ける（左の色の帯がブロック。行 1–3、5–6、8、9–10）
+\begin{frame}{ソースを「ブロック」に分ける}
+  \begin{columns}[c]
+    \begin{column}{440\kkbunit}
+\begin{codeblock}[title=例：main.tex, numbers, highlight=tex, code font=\ttfamily\kkbfontsize{17/1.25}, toptitle=8\kkbunit, bottomtitle=8\kkbunit, top=14\kkbunit, bottom=14\kkbunit, left=24\kkbunit, right=20\kkbunit, mark lines={1-3/clay, 5-6/info, 8/clay, 9-10/info}]
+\section{はじめに}
+TeX は段落を \par で
+閉じてから行分割する。
+
+ページは後から決まる。
+\begin{equation} … \end{equation}
+
+\tableofcontents
+\subsection{実装}
+ブロックは \par で終わる。
+\end{codeblock}
+    \end{column}
+    \begin{column}{352\kkbunit}
+      \kkbfontsize{24}[1.35]
+      {\sffamily\bfseries ここで区切る\par}
+      \begin{itemize}\setlength\itemsep{4\kkbunit}
+        \item 空行
+        \item 見出し命令の前
+        \item \code{\textbackslash tableofcontents} だけの行
+      \end{itemize}
+      \vspace{\kkbgap}
+      {\sffamily\bfseries 区切らない\par}
+      \begin{itemize}\setlength\itemsep{4\kkbunit}
+        \item 見出しの直後
+        \item 段落に続く環境
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% 38  編集したブロックだけ組み直す（b_i はチェックポイント c_{i-1} と c_i の間）
+\begin{frame}{編集したブロックだけ組み直す}
+  \noindent
+  \begin{tikzpicture}[x=\kkbunit, y=\kkbunit,
+      cp/.style={circle, draw=figline, fill=figbox, line width=1.5\kkbunit, minimum size=42\kkbunit,
+                 inner sep=0pt, font=\kkbfontsize{22/1}, text=ink},
+      blk/.style={minimum width=132\kkbunit, minimum height=40\kkbunit, font=\kkbfontsize{24/1}},
+      note/.style={eng sans}]
+    \node[note, anchor=west] at (0,0) {ソース};
+    \node[note, anchor=west, align=left] at (0,-60) {チェック\\ポイント};
+    \draw[figline, line width=1.5\kkbunit] (172,-60) -- (795,-60);
+    \foreach \i in {0,1,2} \node[cp] (c\i) at ({172+\i*155.5},-60) {$c_{\i}$};
+    \foreach \i in {3,4} \node[cp, dash pattern=on 4\kkbunit off 3\kkbunit, text=muted] (c\i) at ({172+\i*155.5},-60) {$c_{\i}$};
+    \foreach \i/\t in {1/b_1, 2/b_2, 4/b_4} \node[kkb fig box, blk] at ({172+(\i-.5)*155.5},0) {$\t$};
+    \node[kkb fig box, blk, draw=clay, line width=2.5\kkbunit] (b3) at ({172+2.5*155.5},0) {$b_3'$};
+    %% 下の段: Node.js と、組み直す箱
+    \node[kkb fig box, minimum width=140\kkbunit, minimum height=52\kkbunit, font=\sffamily\kkbfontsize{22/1}]
+      (node) at (70,-188) {Node.js};
+    \node[kkb fig hero, minimum width=176\kkbunit, minimum height=52\kkbunit, font=\kkbfontsize{22/1}]
+      (work) at (566,-188) {③ $b_3'$ を組む};
+    \node[cp, draw=clay, line width=2.5\kkbunit, minimum size=50\kkbunit] (c3new) at (720,-188) {$c_3'$};
+    \draw[kkb fig arrow] (node.north east) -- (c2.south west);
+    \node[note, anchor=south west] at (0,-128) {① $c_2$ から $b_3'$ を組む指示};
+    \draw[kkb fig arrow] (c2.south east) -- (work.north);
+    \node[note, anchor=west] at (560,-114) {② $c_2$ を丸ごと複製};
+    \draw[kkb fig arrow] (work.west) -- (node.east)
+      node[midway, below=10\kkbunit, note] {④ 組んだ結果を返す};
+    \node[note, anchor=north west] at ([yshift=-10\kkbunit]work.south west) {⑤ $c_3$ は $c_3'$ になる};
+  \end{tikzpicture}
+\end{frame}
+
+%% 39  チェックポイントを付け替える
+\begin{frame}{チェックポイントを付け替える}
+  \noindent
+  \begin{tikzpicture}[x=\kkbunit, y=\kkbunit,
+      cbox/.style={minimum width=88\kkbunit, minimum height=60\kkbunit, inner xsep=2\kkbunit,
+                   font=\kkbfontsize{22/1}},
+      swatch/.style={minimum width=32\kkbunit, minimum height=32\kkbunit, rounded corners=6\kkbunit,
+                     inner sep=0pt, line width=1.5\kkbunit}]
+    %% 箱の幅は 88（組み直す箱だけ 104）、間は (816 - 7 × 88 - 104) / 7
+    \pgfmathsetmacro\engsep{(816-7*88-104)/7}
+    \foreach \i in {0,1,2} \node[kkb fig box, cbox] at ({44+\i*(88+\engsep)},0) {$c_{\i}$};
+    \node[kkb fig hero, cbox, minimum width=104\kkbunit, font=\sffamily\kkbfontsize{20/1}] (edit)
+      at ({3*(88+\engsep)+52},0) {組み直す};
+    \node[eng sans, anchor=south] at ([yshift=12\kkbunit]edit.north) {$b_3$ を編集};
+    \foreach \i in {4,...,7}
+      \node[eng redo, cbox] at ({104+\i*(88+\engsep)-44},0) {$c_{\the\numexpr\i-1\relax}\to c_{\i}$};
+    %% 凡例（箱の下端から \kkbgap の 2 倍あける）
+    \foreach \s/\n/\d [count=\k] in {kkb fig box/前の部分/そのまま使う,
+                                      kkb fig hero/編集した所/組み直す,
+                                      eng redo/後ろの部分/番号を付け直して取っておく} {
+      \node[\s, swatch] at (16,{-46-\k*48}) {};
+      \node[eng bold, font=\sffamily\bfseries\kkbfontsize{24/1.2}, anchor=west] at (56,{-46-\k*48}) {\n};
+      \node[eng sans, font=\rmfamily\kkbfontsize{24/1.2}, anchor=west] at (236,{-46-\k*48}) {\d};}
+  \end{tikzpicture}
+\end{frame}
+
+%% 40  どのブロックが変わったか
+\begin{frame}{どのブロックが変わったか}
+  前と後ろから一致を数えて残った真ん中が変わったブロック\kkbvgap
+  \noindent
+  \begin{tikzpicture}[x=\kkbunit, y=\kkbunit,
+      hash/.style={minimum width=100\kkbunit, minimum height=44\kkbunit, eng mono}]
+    \node[eng sans, anchor=west] at (0,0) {編集前};
+    \node[eng sans, anchor=west] at (0,-58) {編集後};
+    \foreach \t [count=\i] in {a1f3, 77c0, 9e21, 4b0d, c3aa, 0f5e}
+      \node[kkb fig box, hash] (u\i) at ({116+50+(\i-1)*120},0) {\t};
+    \node[kkb fig box, hash, draw=clay, line width=2.5\kkbunit] at (u3) {9e21};
+    \foreach \t [count=\i] in {a1f3, 77c0, d802, 4b0d, c3aa, 0f5e}
+      \node[kkb fig box, hash] (v\i) at ({116+50+(\i-1)*120},-58) {\t};
+    \node[kkb fig hero, hash] at (v3) {d802};
+    \draw[ink, line width=1.5\kkbunit] ([yshift=-14\kkbunit]v1.south west) -- ([yshift=-14\kkbunit]v2.south east)
+      node[midway, below=8\kkbunit, eng sans] {前から一致};
+    \draw[ink, line width=1.5\kkbunit] ([yshift=-14\kkbunit]v4.south west) -- ([yshift=-14\kkbunit]v6.south east)
+      node[midway, below=8\kkbunit, eng sans] {後ろから一致};
+    \node[eng bold, text=clay, below=22.75\kkbunit] at (v3.south) {変わった};
+  \end{tikzpicture}
+  \kkbvgap
+  組み直すのは変わったブロックだけ
+\end{frame}
+
+%% 41  1 回の編集の流れ（TeX は ④ だけ）
+\begin{frame}{1 回の編集の全体像}
+  \noindent
+  \begin{tikzpicture}[x=\kkbunit, y=\kkbunit,
+      st/.style={minimum width=100\kkbunit, minimum height=104\kkbunit, inner xsep=0pt,
+                 text width=96\kkbunit, align=center, font=\sffamily\bfseries\kkbfontsize{18/1.2}},
+      grp/.style={figline, line width=1.5\kkbunit}]
+    \foreach \n/\t [count=\i] in {①/差分, ②/ブロックの\\ハッシュ, ③/変わった\\ブロック, ④/組み直し,
+                                  ⑤/収束判定, ⑥/ページの\\再同期, /画面に\\描く} {
+      \ifnum\i=4 \def\engstyle{kkb fig hero}\else\def\engstyle{kkb fig box}\fi
+      \node[\engstyle, st] (s\i) at ({50+(\i-1)*119.33},0)
+        {{\mdseries\kkbfontsize{24}[1.2]\n}\par\vspace{6\kkbunit}\t};}
+    \foreach \i [evaluate=\i as \j using int(\i+1)] in {1,...,6}
+      \draw[kkb fig arrow] (s\i) -- (s\j);
+    %% 受け持ち
+    \foreach \a/\b/\t in {1/3/Node.js, 4/4/LuaLaTeX, 5/6/Node.js, 7/7/ブラウザ} {
+      \draw[grp] ([yshift=8\kkbunit]s\a.north west) -- ++(0,10) -| ([yshift=8\kkbunit]s\b.north east);
+      \node[eng bold, anchor=south] at ($([yshift=28\kkbunit]s\a.north west)!.5!([yshift=28\kkbunit]s\b.north east)$) {\t};}
+  \end{tikzpicture}
+  \kkbvgap
+  TeX が受け持つのは \marker{④ の組み直し} だけ
+\end{frame}
+
+%% 42  差分とハッシュ
+\begin{frame}{差分とブロックのハッシュ}
+  エディタから届くのは「どこからどこまでを何に変えたか」だけ\kkbvgap
+  \begin{columns}[c]
+    \begin{column}{312\kkbunit}
+\begin{codeblock}[title=差分, code font=\ttfamily\kkbfontsize{21/1.3}]
+{ start, end, text }
+\end{codeblock}
+    \end{column}
+    \begin{column}{72\kkbunit}
+      \begin{tikzpicture}[x=\kkbunit, y=\kkbunit]
+        \draw[kkb fig arrow] (0,0) -- (72,0);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{384\kkbunit}
+      \begin{datacard}
+        \begin{kkbdata}{colspec={X[l] X[l, font=\ttfamily\kkbfontsize{20/1.4}]}, rowsep=7\kkbunit, head=false}
+          ブロック 1 & a1f3c08e \\
+          ブロック 2 & 77c02b41 \\
+          ブロック 3 & 9e21d7aa \\
+          ブロック 4 & 4b0d93f2 \\
+        \end{kkbdata}
+      \end{datacard}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% 43  ページの再同期
+\begin{frame}{ページの再同期}
+  ページ分割も変わった所の手前からやり直すだけ\kkbvgap
+  \noindent
+  \begin{tikzpicture}[x=\kkbunit, y=\kkbunit,
+      pg/.style={minimum width=132\kkbunit, minimum height=46\kkbunit, font=\kkbfontsize{22/1}}]
+    \node[eng sans, anchor=west] at (0,0) {前};
+    \node[eng sans, anchor=west] at (0,-60) {後};
+    \foreach \i in {1,...,5} \node[kkb fig box, pg] at ({138+(\i-1)*153},0) {$p_{\i}$};
+    \node[kkb fig box, pg] at (138,-60) {$p_1$};
+    \node[kkb fig hero, pg] at ({138+153},-60) {$p_2$};
+    \node[eng redo, pg] at ({138+2*153},-60) {$p_3'$};
+    \node[eng redo, pg] at ({138+3*153},-60) {$p_4'$};
+    \node[kkb fig box, pg, draw=ink, line width=2.5\kkbunit] at ({138+4*153},-60) {$p_5$};
+  \end{tikzpicture}
+  \kkbvgap
+  {\kkbfontsize{22}[1.4]
+  ① $p_2$ を編集\par
+  ② 手前の保存点から、$p_3'$・$p_4'$ を組み直す\par
+  ③ $p_5$ の境目が前と一致 → 残りはそのまま使う\par}
+\end{frame}
+
+%% 44  一致判定の2つの記録（絵は題の左に置く: icon position=left）
+\begin{frame}{一致判定はどうやる？}
+  ブロックを組み直すたびに前の \marker{2 つの記録} と比べる\par
+  \begin{kkbgrid}[raster columns=2, every box={eng tight card, icon position=left, icon size=52\kkbunit, icon gap=16\kkbunit}]
+    \begin{card}[icon=images/icon-snapshot, title=① 見た目の記録]
+      \begin{itemize}\setlength\itemsep{6\kkbunit}
+        \item 文字・空きなどのノード列
+        \item フロート・箱の寸法
+        \item 改ページなどの出来事
+      \end{itemize}
+    \end{card}
+    \begin{card}[icon=images/icon-dials, title=② パラメータの記録]
+      \begin{itemize}\setlength\itemsep{6\kkbunit}
+        \item 節・脚注などのカウンタ
+        \item 2 段組かどうか・段の幅
+        \item 行間・見出し前後の状態
+      \end{itemize}
+    \end{card}
+  \end{kkbgrid}
+\end{frame}
+
+%% 45  収束判定（比べる段を本文の幅いっぱいの帯にして、3 つの行き先へ分ける）
+\begin{frame}{収束判定}
+  \noindent
+  \begin{tikzpicture}[x=\kkbunit, y=\kkbunit,
+      outcome/.style={minimum width=248\kkbunit, minimum height=64\kkbunit,
+                      font=\rmfamily\kkbweight{medium}\kkbfontsize{26/1.2}}]
+    \fill[chip, rounded corners=22\kkbunit] (0,22) rectangle (816,-22);
+    \node[eng sans, anchor=west] at (24,0) {\textbf{見た目の記録} と \textbf{出口の状態} を前回と比べる};
+    \draw[figline, line width=1.5\kkbunit] (124,-22) -- (124,-56) (408,-22) -- (408,-56) (692,-22) -- (692,-56);
+    \foreach \x/\c/\o/\s in {124/2 つとも同じ/止める/kkb fig box, 408/カウンタだけ違う/止めて裏で追う/eng redo,
+                             692/見た目が違い続ける/裏で組み直す/kkb fig hero} {
+      \node[eng sans, anchor=north] at (\x,-66) {\c};
+      \draw[kkb fig arrow] (\x,-100) -- (\x,-136);
+      \node[\s, outcome, anchor=north] at (\x,-144) {\o};}
+  \end{tikzpicture}
+\end{frame}
+
+%% 46  一致しても信用しない場合（絵 + 場合 + 組み直す範囲の行）
+\newcommand\engcase[3]{%
+  \begin{tile}[top=16\kkbunit, bottom=0pt, icon=#1, icon position=left, icon size=60\kkbunit, icon width=60\kkbunit, icon gap=28\kkbunit]
+    \makebox[340\kkbunit][l]{\bfseries\kkbfontsize{26}[1.3]\color{ink}#2}%
+    {\kkbfontsize{24}[1.3]\color{ink}#3}
+  \end{tile}}
+\begin{frame}{一致しても信用しない場合}
+  \engcase{images/icon-definition}{定義を変える編集}{後ろは全部組み直す}
+  \engcase{images/icon-label}{ラベルの番号が変わった}{参照する所を組み直す}
+  \engcase{images/icon-contents}{目次がある}{目次を組み直す（最大 3 回）}
+\end{frame}

@@ -1,0 +1,43 @@
+% 検査で共有する照合の道具（font-measure.tex・font-commands.tex・color-measure.tex が \input する）
+% ---------------------------------------------------------------------------
+% 照合の道具（Lua 側で数え、最後に SUMMARY を出す）
+% ---------------------------------------------------------------------------
+\directlua{
+  kkb = { pass = 0, fail = 0 }
+  local function report(ok, label, what)
+    if ok then kkb.pass = kkb.pass + 1 else kkb.fail = kkb.fail + 1 end
+    texio.write_nl('term and log', 'KKTEST ' .. (ok and 'PASS ' or 'FAIL ') .. label .. ' ' .. what)
+  end
+  local function psname(id)
+    if not id or id <= 0 then return 'none' end
+    local f = fonts.hashes.identifiers[id] or font.getfont(id)
+    if not f then return 'none' end
+    return (f.properties and f.properties.psname) or f.psname or f.fullname or f.name or 'none'
+  end
+  function kkb.num(label, measured, expected)
+    local ok = math.abs(measured - expected) < 0.01
+    report(ok, label, 'expected=' .. expected .. 'pt measured=' .. measured .. 'pt')
+  end
+  function kkb.font(label, latin, ja)
+    local l = psname(font.current())
+    local j = psname(tex.getattribute(luatexbase.attributes['ltj@curjfnt']))
+    report(l == latin and j == ja, label, 'expected=' .. latin .. '/' .. ja .. ' measured=' .. l .. '/' .. j)
+  end
+  function kkb.contains(label, s, needle)
+    report(string.find(s, needle, 1, true) and true or false, label, 'contains=' .. needle .. ' measured=' .. s)
+  end
+  function kkb.eq(label, measured, expected)
+    report(measured == expected, label, 'expected=' .. expected .. ' measured=' .. measured)
+  end
+  function kkb.summary()
+    texio.write_nl('term and log', 'KKTEST SUMMARY pass=' .. kkb.pass .. ' fail=' .. kkb.fail)
+  end
+}
+\makeatletter
+% 期待値は bp で書く（1 単位 = 1bp）
+\newcommand\bp[1]{\directlua{tex.sprint(#1 * 72.27 / 72)}}
+\newcommand\expectsize[2]{\directlua{kkb.num('#1 size', \f@size, #2 * 72.27 / 72)}}
+\newcommand\expectbs[2]{\directlua{kkb.num('#1 baselineskip', \strip@pt\baselineskip, #2 * 72.27 / 72)}}
+\newcommand\expectzw[2]{\directlua{kkb.num('#1 zw', \strip@pt\dimexpr1\zw\relax, #2 * 72.27 / 72)}}
+\newcommand\expectfont[3]{\directlua{kkb.font('#1 font', '#2', '#3')}}
+\makeatother

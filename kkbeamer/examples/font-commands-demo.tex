@@ -1,0 +1,84 @@
+% 自分で書体の命令を作る見本。kkbookmaker の fontset（欧文と和文を組にした切り替え命令、
+% \HiraginoKakuGothic{N} のウェイトの段、\itshape の差し替え）を、TeX Live のフォントだけで組む。
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{geometry/paper = powerpoint}
+\setbeamertemplate{navigation symbols}{}   % 装飾は kkbeamer の担当外
+
+% 1. ウェイトの段: 欧文と和文を組にした命令 \gothic に 7 段のウェイトを足し、
+%    kkbookmaker の \HiraginoKakuGothic{N} と同じ形の \GothicW{N} を作る
+\kkbNewFontFamily\gothic{
+  latin = SourceSans3,     latin-options = {Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold},
+  ja    = HaranoAjiGothic, ja-options    = {Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold},
+  weights = {
+    w1 = {latin = *-ExtraLight, ja = *-ExtraLight},
+    w2 = {latin = *-Light,      ja = *-Light},
+    w3 = {latin = *-Regular,    ja = *-Normal},
+    w4 = {latin = *-Regular,    ja = *-Regular},
+    w5 = {latin = *-Medium,     ja = *-Medium},
+    w6 = {latin = *-Bold,       ja = *-Bold},
+    w7 = {latin = *-Black,      ja = *-Heavy},
+  },
+}
+\NewDocumentCommand\GothicW{m}{\gothic\kkbweight{w#1}}
+
+% 2. 見出し用の組。\textheadfont{...} も作る
+\kkbNewFontFamily\headfont{
+  latin = SourceSerif4,    latin-options = {Extension=.otf, UprightFont=*-Semibold, BoldFont=*-Black},
+  ja    = HaranoAjiMincho, ja-options    = {Extension=.otf, UprightFont=*-SemiBold, BoldFont=*-Heavy},
+  text-command = \textheadfont,
+}
+
+% 3. 既存の命令の差し替え: 本文（sans）の斜体を Source Serif 4 の斜体にする
+\kkbRenewFontFamily\itshape{latin = SourceSerif4-RegularIt.otf}
+
+% 4. fontspec の命令をそのまま使う
+\newfontfamily\codefont{SourceCodePro}[Extension=.otf, UprightFont=*-Medium, BoldFont=*-Black]
+
+\newcommand\weightrow[1]{%
+  \makebox[5em][l]{\ttfamily\small W#1}{\GothicW{#1}書体の太さ Weight 0123}\par}
+
+\begin{document}
+
+\begin{frame}[fragile]{ウェイトの段}
+  \weightrow{1}
+  \weightrow{2}
+  \weightrow{3}
+  \weightrow{4}
+  \weightrow{5}
+  \weightrow{6}
+  \weightrow{7}
+
+  \medskip
+  {\small \verb|\kkbNewFontFamily\gothic{..., weights={w1={...}, ...}}| と
+  \verb|\NewDocumentCommand\GothicW{m}{\gothic\kkbweight{w#1}}|}
+\end{frame}
+
+\begin{frame}[fragile]{自分で作る切り替え命令}
+  % 本文の先頭を { で始めると beamer が副題として読むので、\noindent から始める
+  \noindent{\headfont\Large 見出しの書体 Headline\par}
+  本文の中で \textheadfont{見出しの書体 Headline} に切り替える。\par
+  本文の斜体は \textit{Source Serif 4 Italic} に差し替えた。\par
+  {\codefont fontspec の \textbackslash newfontfamily もそのまま使える 0123}\par
+  {\kkbfamily{headfont}\bfseries 太字は Black / Heavy}
+
+  \medskip
+  {\small
+  \verb|\kkbNewFontFamily\headfont{latin=..., ja=...,|\\
+  \verb|    text-command=\textheadfont}|\\
+  \verb|\kkbRenewFontFamily\itshape{latin=SourceSerif4-RegularIt.otf}|}
+\end{frame}
+
+\begin{frame}[fragile]{OpenType の機能を足す}
+  \makebox[10em][l]{\small 既定}0123456789 1/2 Office\par
+  \makebox[10em][l]{\small Numbers=OldStyle}{\kkbaddfontfeatures{latin={Numbers=OldStyle}}0123456789}\par
+  \makebox[10em][l]{\small Fractions=On}{\kkbaddfontfeatures{latin={Fractions=On}}1/2 3/4}\par
+  \makebox[10em][l]{\small Letters=SmallCaps}{\kkbaddfontfeatures{latin={Letters=SmallCaps}}Office}\par
+  \makebox[10em][l]{\small 和文 既定}「かっこ」と、句読点。\par
+  \makebox[10em][l]{\small 和文 palt}{\kkbaddfontfeatures{ja={CharacterWidth=AlternateProportional}}「かっこ」と、句読点。}\par
+
+  \medskip
+  {\small \verb|\kkbaddfontfeatures{latin={Numbers=OldStyle}, ja={...}}|（局所）}
+\end{frame}
+
+\end{document}

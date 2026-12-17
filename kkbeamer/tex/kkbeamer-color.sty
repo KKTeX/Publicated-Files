@@ -1,0 +1,298 @@
+%% kkbeamer-color.sty — 色の役割（xcolor の色名）と、白地・黒地の切り替え
+%%
+%% xcolor の上に載る薄い層。役割の色はすべて xcolor の普通の色名として定義するので、
+%% \color{accent}、colback=accentsoft、fill=panel のように xcolor・TikZ・tcolorbox・
+%% tabularray のどこからでもそのまま使える。
+%%
+%% ■ キー（\kkbeamersetup{ color = { ... } } または color/<key> = ...）
+%%   palette = <名前>   配色の一揃え。default（既定）/ texconf2026 / kkbookmaker、
+%%                      または \kkbNewColorPalette で作ったもの
+%%   scheme  = light | dark   白地（既定）/ 黒地。kkb={color/scheme=dark} で1枚だけでも可
+%%   <色名>  = <値>     役割の色を白地・黒地の両方で変える。新しい名前なら色を足す
+%%   light   = {<色名>=<値>, …}   白地の値（黒地に別の値がなければ黒地でも使う）
+%%   dark    = {<色名>=<値>, …}   黒地だけの値
+%%   beamer  = true | false   beamer の本文の文字と地（normal text）を ink / surface に
+%%                            する（既定 true）。false なら beamer 既定の黒と白に戻す
+%%
+%%   値は xcolor の色の式（teal、accent!20!surface など）か、16 進の RGB（2CA3A0）。
+%%
+%% ■ 命令
+%%   \kkbNewColorPalette{<名前>}{<上と同じキー>}   配色を登録する。default の上に重ねるので、
+%%                                               accent だけ書けば淡色なども追随する
+%%
+%% ■ 役割
+%%   ink（文字）muted（控えめな文字）surface（地）panel（箱の地）line（罫線）
+%%   accent / accentstrong / accentsoft（主アクセント）info / infostrong / infosoft（副アクセント）
+%%   （…strong はその系統の字の色、…soft は淡い面の色）
+%%   alert / alertsoft（警告）highlight / highlightsoft（強調）
+%%
+%% ■ 自分で xcolor を書いたとき
+%%   \colorlet{accent}{red} などは、そのまま効く。次に色の設定が変わる
+%%   （\kkbeamersetup で color を書く、kkb={color/...} のフレームが終わる）と、
+%%   役割の色はすべて設定の値で定義し直される。残したい色は color={...} で書く。
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesExplPackage{kkbeamer-color}{2026-12-16}{0.1.0}
+  {kkbeamer: color roles, palettes and light/dark schemes}
+
+%% ---------------------------------------------------------------------------
+%% 変数
+%% ---------------------------------------------------------------------------
+%% 白地の値（黒地の値がない役割は黒地でもこれを使う）と、黒地だけの値
+\prop_new:N \l__kkbeamer_color_light_prop
+\prop_new:N \l__kkbeamer_color_dark_prop
+\tl_new:N   \l__kkbeamer_color_scheme_tl
+\bool_new:N \l__kkbeamer_color_beamer_bool
+\tl_set:Nn  \l__kkbeamer_color_scheme_tl { light }
+\bool_set_true:N \l__kkbeamer_color_beamer_bool
+
+\kkbeamer_register_state:N \l__kkbeamer_color_light_prop
+\kkbeamer_register_state:N \l__kkbeamer_color_dark_prop
+\kkbeamer_register_state:N \l__kkbeamer_color_scheme_tl
+\kkbeamer_register_state:N \l__kkbeamer_color_beamer_bool
+
+%% 最後に定義した状態。設定が変わっていなければ定義し直さない（利用者が自分で
+%% \colorlet した色を、色と関係のない \kkbeamersetup で消さないため）
+\tl_new:N \g__kkbeamer_color_applied_tl
+\tl_new:N \g__kkbeamer_color_beamer_applied_tl
+\tl_new:N \l__kkbeamer_color_signature_tl
+\tl_new:N \l__kkbeamer_color_tmp_tl
+\bool_new:N \l__kkbeamer_color_changed_bool
+
+%% 役割の並び。依存する色（accentsoft = accent!12!surface など）より先に、
+%% 元の色を定義する順にしてある
+\seq_const_from_clist:Nn \c__kkbeamer_color_roles_seq
+  {
+    ink , surface , accent , info , alert , highlight ,
+    muted , panel , line ,
+    accentstrong , accentsoft , infostrong , infosoft , alertsoft , highlightsoft
+  }
+
+\msg_new:nnn { kkbeamer } { color-without-value }
+  { color/#1~needs~a~value,~e.g.~color={#1=teal}. }
+\msg_new:nnn { kkbeamer } { unknown-palette }
+  { Unknown~color~palette~'#1'.~Known:~#2. }
+
+%% ---------------------------------------------------------------------------
+%% キー
+%% ---------------------------------------------------------------------------
+\keys_define:nn { kkbeamer }
+  { color .code:n = \keys_set:nn { kkbeamer / color } {#1} }
+
+\cs_generate_variant:Nn \prop_put:Nnn { Ne }
+\cs_generate_variant:Nn \prop_remove:Nn { Ne }
+\cs_generate_variant:Nn \msg_error:nnnn { nnne }
+
+\keys_define:nn { kkbeamer / color }
+  {
+    palette .code:n = \__kkbeamer_color_palette:n {#1} ,
+    palette .value_required:n = true ,
+    scheme .choices:nn = { light , dark }
+      { \tl_set_eq:NN \l__kkbeamer_color_scheme_tl \l_keys_choice_tl } ,
+    light .code:n =
+      \keyval_parse:nnn
+        { \msg_error:nnn { kkbeamer } { color-without-value } }
+        { \prop_put:Nnn \l__kkbeamer_color_light_prop } {#1} ,
+    dark .code:n =
+      \keyval_parse:nnn
+        { \msg_error:nnn { kkbeamer } { color-without-value } }
+        { \prop_put:Nnn \l__kkbeamer_color_dark_prop } {#1} ,
+    beamer .bool_set:N = \l__kkbeamer_color_beamer_bool ,
+    %% それ以外の名前は役割の色。白地・黒地の両方に効かせる（黒地だけの値は捨てる）
+    unknown .code:n =
+      \tl_if_blank:nTF {#1}
+        { \msg_error:nne { kkbeamer } { color-without-value } { \l_keys_key_str } }
+        {
+          \prop_put:Nen \l__kkbeamer_color_light_prop { \l_keys_key_str } {#1}
+          \prop_remove:Ne \l__kkbeamer_color_dark_prop { \l_keys_key_str }
+        } ,
+  }
+
+%% ---------------------------------------------------------------------------
+%% 配色
+%% ---------------------------------------------------------------------------
+%% 配色は color のキーの並びとして持つ。切り替えるときは標準の役割を捨て、
+%% default を入れてからその配色を重ねる（足した役割は残す）
+\seq_new:N \g__kkbeamer_color_palettes_seq
+
+\NewDocumentCommand \kkbNewColorPalette { m +m }
+  {
+    \tl_gclear_new:c { g__kkbeamer_color_palette_ #1 _tl }
+    \tl_gset:cn { g__kkbeamer_color_palette_ #1 _tl } {#2}
+    \seq_if_in:NnF \g__kkbeamer_color_palettes_seq {#1}
+      { \seq_gput_right:Nn \g__kkbeamer_color_palettes_seq {#1} }
+  }
+
+\cs_new_protected:Npn \__kkbeamer_color_palette:n #1
+  {
+    \tl_if_exist:cTF { g__kkbeamer_color_palette_ #1 _tl }
+      {
+        \seq_map_inline:Nn \c__kkbeamer_color_roles_seq
+          {
+            \prop_remove:Nn \l__kkbeamer_color_light_prop {##1}
+            \prop_remove:Nn \l__kkbeamer_color_dark_prop {##1}
+          }
+        \keys_set:nv { kkbeamer / color } { g__kkbeamer_color_palette_default_tl }
+        \str_if_eq:nnF {#1} { default }
+          { \keys_set:nv { kkbeamer / color } { g__kkbeamer_color_palette_ #1 _tl } }
+      }
+      {
+        \msg_error:nnne { kkbeamer } { unknown-palette } {#1}
+          { \seq_use:Nn \g__kkbeamer_color_palettes_seq { ,~ } }
+      }
+  }
+
+%% ---------------------------------------------------------------------------
+%% 定義する
+%% ---------------------------------------------------------------------------
+%% 値が 16 進 6 桁（先頭の # は付けても付けなくてもよい）なら HTML、ほかは xcolor の式
+\cs_generate_variant:Nn \regex_match:nnTF { nV }
+\cs_new_protected:Npn \__kkbeamer_color_let:nn #1#2
+  {
+    \tl_set:Nn \l__kkbeamer_color_tmp_tl {#2}
+    \tl_trim_spaces:N \l__kkbeamer_color_tmp_tl
+    \regex_replace_once:nnN { \A \# } { } \l__kkbeamer_color_tmp_tl
+    \regex_match:nVTF { \A [0-9A-Fa-f]{6} \Z } \l__kkbeamer_color_tmp_tl
+      { \exp_args:Nnne \definecolor {#1} { HTML } { \tl_use:N \l__kkbeamer_color_tmp_tl } }
+      { \colorlet {#1} {#2} }
+  }
+
+%% 1つの役割: 黒地なら黒地の値、なければ白地の値
+\cs_new_protected:Npn \__kkbeamer_color_role:n #1
+  {
+    \bool_lazy_and:nnTF
+      { \str_if_eq_p:Vn \l__kkbeamer_color_scheme_tl { dark } }
+      { \prop_if_in_p:Nn \l__kkbeamer_color_dark_prop {#1} }
+      { \prop_get:NnN \l__kkbeamer_color_dark_prop {#1} \l__kkbeamer_color_tmp_tl }
+      { \prop_get:NnN \l__kkbeamer_color_light_prop {#1} \l__kkbeamer_color_tmp_tl }
+    \quark_if_no_value:NF \l__kkbeamer_color_tmp_tl
+      { \exp_args:NnV \__kkbeamer_color_let:nn {#1} \l__kkbeamer_color_tmp_tl }
+  }
+
+\cs_generate_variant:Nn \tl_if_eq:nnF { Ve }
+\cs_generate_variant:Nn \str_if_eq:nnT { Vn }
+\cs_new_protected:Npn \__kkbeamer_color_update:
+  {
+    \tl_set:Ne \l__kkbeamer_color_signature_tl
+      {
+        \l__kkbeamer_color_scheme_tl |
+        \prop_to_keyval:N \l__kkbeamer_color_light_prop |
+        \prop_to_keyval:N \l__kkbeamer_color_dark_prop
+      }
+    \bool_set_false:N \l__kkbeamer_color_changed_bool
+    \tl_if_eq:NNF \l__kkbeamer_color_signature_tl \g__kkbeamer_color_applied_tl
+      {
+        \bool_set_true:N \l__kkbeamer_color_changed_bool
+        \tl_gset_eq:NN \g__kkbeamer_color_applied_tl \l__kkbeamer_color_signature_tl
+        %% 標準の役割を決まった順に、続いて足した役割を書いた順に
+        \seq_map_function:NN \c__kkbeamer_color_roles_seq \__kkbeamer_color_role:n
+        \prop_map_inline:Nn \l__kkbeamer_color_light_prop
+          {
+            \seq_if_in:NnF \c__kkbeamer_color_roles_seq {##1}
+              { \__kkbeamer_color_role:n {##1} }
+          }
+        \str_if_eq:VnT \l__kkbeamer_color_scheme_tl { dark }
+          {
+            \prop_map_inline:Nn \l__kkbeamer_color_dark_prop
+              {
+                \seq_if_in:NnF \c__kkbeamer_color_roles_seq {##1}
+                  {
+                    \prop_if_in:NnF \l__kkbeamer_color_light_prop {##1}
+                      { \__kkbeamer_color_let:nn {##1} {##2} }
+                  }
+              }
+          }
+      }
+    %% beamer の本文の文字と地。色名で渡すので、地は ink / surface を定義し直せば追随する
+    %% （beamer は地の色をページごとに読み直す）。\setbeamercolor は切り替えたときだけ呼ぶ
+    \tl_if_eq:VeF \g__kkbeamer_color_beamer_applied_tl
+      { \bool_to_str:N \l__kkbeamer_color_beamer_bool }
+      {
+        \bool_set_true:N \l__kkbeamer_color_changed_bool
+        \tl_gset:Ne \g__kkbeamer_color_beamer_applied_tl
+          { \bool_to_str:N \l__kkbeamer_color_beamer_bool }
+        \bool_if:NTF \l__kkbeamer_color_beamer_bool
+          { \setbeamercolor { normal~text } { fg = ink , bg = surface } }
+          { \setbeamercolor { normal~text } { fg = black , bg = white } }
+      }
+    %% 文字の色は、beamer が \begin{document} で1回だけ決める（normal text.fg と fg を
+    %% 定義して \color{fg}）。本文中で変わったときは、同じことをもう一度する
+    \bool_if:NT \l__kkbeamer_color_changed_bool
+      {
+        \kkbeamer_if_preamble:F
+          { \usebeamercolor { normal~text } \color { fg } }
+      }
+  }
+\kkbeamer_register_update:n { \__kkbeamer_color_update: }
+
+%% ---------------------------------------------------------------------------
+%% 配色の中身
+%% ---------------------------------------------------------------------------
+%% default: 元の色（ink・surface・accent・info・alert・highlight）だけを決め、
+%% 淡色・濃色・罫線などはそこから混ぜて作る。accent を変えれば accentsoft なども追随し、
+%% 黒地では ink と surface が入れ替わるので、淡色も黒地向けに作り直される。
+\kkbNewColorPalette { default }
+  {
+    light =
+      {
+        ink = 1A1A1A , surface = FFFFFF ,
+        accent = 2D609E , info = 1A7A8A , alert = C0392B , highlight = F2C94C ,
+        muted = ink!65!surface , panel = ink!5!surface , line = ink!22!surface ,
+        accentstrong = accent!70!ink , accentsoft = accent!12!surface ,
+        infostrong = info!70!ink , infosoft = info!12!surface , alertsoft = alert!12!surface ,
+        highlightsoft = highlight!25!surface ,
+      } ,
+    dark =
+      {
+        ink = F2F2F0 , surface = 1A1A1A ,
+        accent = 7FA8D6 , info = 5BC4D8 , alert = FF6B5E ,
+        panel = ink!9!surface , accentsoft = accent!22!surface ,
+        infosoft = info!22!surface , alertsoft = alert!22!surface ,
+        highlightsoft = highlight!22!surface ,
+      } ,
+  }
+
+%% texconf2026: TeXConf 2026 の発表スライドの色（作例）。PDF（sRGB）の塗りから拾った値
+\kkbNewColorPalette { texconf2026 }
+  {
+    accent = 29AEA7 , highlight = FFC000 ,
+    light =
+      {
+        ink = 141413 , surface = FFFFFF , muted = 5E5D59 , panel = E7ECEB , line = B0AEA5 ,
+        accentstrong = 10706B , accentsoft = C7F1EF ,
+        %% info は元の PDF の字の色で、地の上で 6.6:1 ある。字の色 infostrong もそのまま使う
+        info = 605878 , infostrong = 605878 , infosoft = C7D7F1 ,
+        alert = B4534C , alertsoft = FBE3E1 , highlightsoft = F6E7A6 ,
+      } ,
+    dark =
+      {
+        ink = FAF9F5 , surface = 141413 , muted = B0AEA5 , panel = 262624 , line = 3D3D3A ,
+        accentstrong = A6E3DF , accentsoft = 0D4A47 ,
+        info = C3B5F0 , infostrong = C3B5F0 , infosoft = 2A2638 ,
+        alert = E5534B , alertsoft = 35282A , highlightsoft = 33302A ,
+      } ,
+  }
+
+%% kkbookmaker: kkbookmaker の原型パレット（palette.tex）のライムとシアン。
+%% 黒地は表紙のネイビー（coverNavy）
+\kkbNewColorPalette { kkbookmaker }
+  {
+    info = 5BC4D8 , alert = D9534F , highlight = F6D55C ,
+    light =
+      {
+        ink = 1A1A1A , surface = FFFFFF , muted = 5A5A5A , panel = F3F3F3 , line = C2E890 ,
+        accent = 8ECB3A , accentstrong = 4A8800 , accentsoft = E2F9C8 ,
+        %% infostrong は原型のシアン系文字（sectionTextCyan / chapterTextCyan）
+        infostrong = 1A7A8A , infosoft = E0F7FA , alertsoft = FBE3E1 , highlightsoft = FDF3CC ,
+      } ,
+    dark =
+      {
+        ink = F2F2F2 , surface = 0F1F3D , muted = A6C0DC , panel = 1A3560 , line = 2D609E ,
+        accent = AEE55A , accentstrong = E2F9C8 , accentsoft = 2F4A1A ,
+        %% 黒地の字は accentstrong と同じく原型の淡色（CyanFill）
+        infostrong = E0F7FA , infosoft = 1A4A5A , alertsoft = 4A2A3A , highlightsoft = 3A3A2A ,
+      } ,
+  }
+
+%% 既定: default 配色、白地、beamer の本文の文字と地も合わせる
+\__kkbeamer_color_palette:n { default }
+\__kkbeamer_color_update:

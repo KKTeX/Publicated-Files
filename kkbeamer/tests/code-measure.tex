@@ -1,0 +1,163 @@
+% code モジュール（kkbeamer-code.sty・kkbeamer-code.lua）の検査。look を読まずに \kkbNewCodeBox で作った箱で確かめる。
+%   1. 行番号の欄の幅は code font の字で測る（number width の既定 2.4em、単位の数、寸法）
+%   2. 地の書体（fontupper）は code font（行送りも code font のもの）
+%   3. luatexja の autoxspacing は箱の中だけ既定で切る（autoxspacing=true で入れる。箱の外は元のまま）
+%   4. 行の印 mark lines（範囲・色・省略・逆順・折り返し）、mark width・mark inset の寸法
+%   5. コードの行が箱の幅を超えたら、何行目かを数える（警告の文面は tools/test-code.sh が log で見る）
+% log に「KKTEST PASS/FAIL ...」と「KKTEST SUMMARY pass=… fail=…」を出す。
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{geometry/paper=16:9}
+\setbeamertemplate{navigation symbols}{}
+%% 寸法を数えやすくするため、枠の線・余白を決めておく
+\kkbNewCodeBox{probe}{boxrule=1\kkbunit, left=20\kkbunit, right=20\kkbunit, top=10\kkbunit, bottom=10\kkbunit, width=400\kkbunit}
+
+\makeatletter
+\ExplSyntaxOn
+\int_new:N \g__test_pass_int
+\int_new:N \g__test_fail_int
+% \kkcheck{名前}{得た値}{期待する値}: どちらも展開して文字列で比べる
+\NewDocumentCommand \kkcheck { m m m }
+  {
+    \str_if_eq:eeTF {#2} {#3}
+      { \int_gincr:N \g__test_pass_int \iow_term:e { KKTEST~PASS~#1:~#2 } }
+      { \int_gincr:N \g__test_fail_int \iow_term:e { KKTEST~FAIL~#1:~got~#2~expected~#3 } }
+  }
+% 箱の中で記録する値（after upper pre は kkb rawcode の後始末より前に走る）
+\tl_new:N \testleftskip
+\tl_new:N \testbaselineskip
+\tl_new:N \testxsp
+\tcbset
+  {
+    record/.style =
+      {
+        after~upper~pre =
+          {
+            \tl_gset:Ne \testleftskip { \skip_use:N \leftskip }
+            \tl_gset:Ne \testbaselineskip { \skip_use:N \baselineskip }
+            \tl_gset:Ne \testxsp { \ltjgetparameter { autoxspacing } }
+          }
+      }
+  }
+% 期待する値: \expect{<書体>}{<空き>} で <書体> の中で測り、\testexpected に入れる
+\tl_new:N \testexpected
+\NewDocumentCommand \expect { m m }
+  { \group_begin: #1 \tl_gset:Ne \testexpected { \skip_eval:n {#2} } \group_end: }
+% Lua に残った最後の箱の結果
+\NewExpandableDocumentCommand \marked { } { \lua_now:n { tex.sprint(table.concat(kkbeamer.code.last.marked, ",")) } }
+\NewExpandableDocumentCommand \nlines { } { \lua_now:n { tex.sprint(kkbeamer.code.last.lines) } }
+\NewExpandableDocumentCommand \nboxes { } { \lua_now:n { tex.sprint(kkbeamer.code.last.boxes) } }
+\NewExpandableDocumentCommand \wrapped { } { \int_compare:nNnTF { \nboxes } > { \nlines } { yes } { no } }
+\NewExpandableDocumentCommand \overlines { }
+  { \lua_now:n { local~t = {} for~_, o~in~ipairs(kkbeamer.code.last.overflow) do~table.insert(t, o.line) end~tex.sprint(table.concat(t, ",")) } }
+\NewExpandableDocumentCommand \markgeom { }
+  { \lua_now:n { local~m = kkbeamer.code.last.geom~or~{} tex.sprint(tostring(m.x~or~"none") .. "/" .. tostring(m.width~or~"none")) } }
+\NewExpandableDocumentCommand \tosp { m } { \dim_to_decimal_in_sp:n {#1} }
+\ExplSyntaxOff
+\makeatother
+
+\begin{document}
+\begin{frame}[t]
+%% 1-2. 行番号の欄と地の書体（小さい code font と大きい code font）
+\begin{probe}[numbers, code font=\ttfamily\kkbfontsize{12}, record]
+x = 1
+\end{probe}
+\expect{\ttfamily\kkbfontsize{12}}{2.4em}
+\kkcheck{numbers 2.4em in small code font}{\testleftskip}{\testexpected}
+\expect{\ttfamily\kkbfontsize{12}}{\baselineskip}
+\kkcheck{fontupper is code font (baselineskip)}{\testbaselineskip}{\testexpected}
+\begin{probe}[numbers, code font=\ttfamily\kkbfontsize{30/1.2}, record]
+x = 1
+\end{probe}
+\expect{\ttfamily\kkbfontsize{30}}{2.4em}
+\kkcheck{numbers 2.4em in large code font}{\testleftskip}{\testexpected}
+\expect{\ttfamily\kkbfontsize{30/1.2}}{\baselineskip}
+\kkcheck{fontupper is code font (baselineskip, large)}{\testbaselineskip}{\testexpected}
+\begin{probe}[numbers, number width=40, record]
+x = 1
+\end{probe}
+\expect{}{40\kkbunit}
+\kkcheck{number width in units}{\testleftskip}{\testexpected}
+\begin{probe}[numbers, number width=3em, code font=\ttfamily\kkbfontsize{14}, record]
+x = 1
+\end{probe}
+\expect{\ttfamily\kkbfontsize{14}}{3em}
+\kkcheck{number width in code-font em}{\testleftskip}{\testexpected}
+\begin{probe}[record]
+x = 1
+\end{probe}
+\kkcheck{no numbers: no left skip}{\testleftskip}{0.0pt}
+\end{frame}
+
+\begin{frame}[t]
+%% 3. 和欧間の空き
+\kkcheck{autoxspacing outside before}{\ltjgetparameter{autoxspacing}}{1}
+\begin{probe}[record]
+a あ
+\end{probe}
+\kkcheck{autoxspacing off in box by default}{\testxsp}{0}
+\kkcheck{autoxspacing restored after box}{\ltjgetparameter{autoxspacing}}{1}
+\begin{probe}[autoxspacing, record]
+a あ
+\end{probe}
+\kkcheck{autoxspacing=true in box}{\testxsp}{1}
+\begin{probe}[autoxspacing=false, record]
+a あ
+\end{probe}
+\kkcheck{autoxspacing=false in box}{\testxsp}{0}
+\end{frame}
+
+\begin{frame}[t]
+%% 4. 行の印
+\begin{probe}[mark lines={1-2/accent, 4/info, 6-5}]
+one
+two
+three
+four
+five
+six
+\end{probe}
+\kkcheck{mark lines ranges}{\marked}{1,2,4,5,6}
+\kkcheck{code lines counted}{\nlines}{6}
+\kkcheck{mark geometry default (x/width)}{\markgeom}{\tosp{1\kkbunit+20\kkbunit-8\kkbunit}/\tosp{5\kkbunit}}
+\begin{probe}[mark lines={2/info}, mark width=3, mark inset=2pt, numbers]
+one
+two
+\end{probe}
+\kkcheck{mark lines single line}{\marked}{2}
+\kkcheck{mark geometry set (x/width)}{\markgeom}{\tosp{1\kkbunit+20\kkbunit-2pt}/\tosp{3\kkbunit}}
+\begin{probe}
+one
+\end{probe}
+\kkcheck{no mark lines}{\marked}{}
+%% 折り返し: 2 行目が 2 つの行の箱になっても、3 行目の印は 3 行目に付く
+\begin{probe}[mark lines={3}, before upper app={\KKvOpChange{wrap=true}}, after upper pre={\KKvOpChange{wrap=false}}]
+one
+two two two two two two two two two two two two two two two two two two two two two two two two
+three
+\end{probe}
+\kkcheck{wrapped line makes more line boxes than code lines}{\wrapped}{yes}
+\kkcheck{wrapped line counted once}{\nlines}{3}
+\kkcheck{mark after wrapped line}{\marked}{3}
+\end{frame}
+
+\begin{frame}[t]
+%% 5. はみ出し
+\begin{probe}[width=200\kkbunit]
+ok
+abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz
+ok
+\end{probe}
+\kkcheck{overflow line numbers}{\overlines}{2}
+\begin{probe}
+ok
+\end{probe}
+\kkcheck{no overflow}{\overlines}{}
+\end{frame}
+
+\makeatletter
+\ExplSyntaxOn
+\iow_term:e { KKTEST~SUMMARY~pass=\int_use:N \g__test_pass_int \c_space_tl fail=\int_use:N \g__test_fail_int }
+\ExplSyntaxOff
+\makeatother
+\end{document}

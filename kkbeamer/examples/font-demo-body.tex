@@ -1,0 +1,70 @@
+% font の見本の本文。font-demo.tex（source）と font-demo-texconf.tex（texconf2026）が共有する。
+% プリセットだけを替えて、同じ本文がどう変わるかを見る。
+\ExplSyntaxOn
+% サイズ名の現在の大きさを「単位（pt）」で書く
+\NewDocumentCommand \showsize { m }
+  {
+    \fp_eval:n { round ( \dim_use:c { l_kkbeamer_font_#1_dim } / \kkbunit , 1 ) }
+    \,(\fp_eval:n { round ( \dim_to_decimal_in_unit:nn { \dim_use:c { l_kkbeamer_font_#1_dim } } { 1pt } , 1 ) }pt)
+  }
+\ExplSyntaxOff
+\newcommand\sizerow[1]{%
+  \makebox[9em][l]{\ttfamily\small\textbackslash #1}%
+  \makebox[8em][l]{\small\showsize{#1}}%
+  {\csname #1\endcsname 文字 Type}\par}
+\newcommand\rolerow[2]{%
+  \makebox[7em][l]{\ttfamily\small #1}%
+  {#2書体と組版 Typeface 0123 \textbf{太字 Bold}}\par}
+
+\begin{frame}{文字サイズの段}
+  \sizerow{tiny}
+  \sizerow{scriptsize}
+  \sizerow{footnotesize}
+  \sizerow{small}
+  \sizerow{normalsize}
+  \sizerow{large}
+  \sizerow{Large}
+  \sizerow{LARGE}
+  \sizerow{huge}
+\end{frame}
+
+\begin{frame}[fragile]{書体の役割}
+  \rolerow{sans}{\kkbfamily{sans}}
+  \rolerow{serif}{\kkbfamily{serif}}
+  \rolerow{mono}{\kkbfamily{mono}}
+  \ifdefined\kkbdemodisplay
+  \rolerow{display}{\kkbfamily{display}}
+  \fi
+
+  \bigskip
+  \small 本文は \verb|font/text| で選んだ役割（既定は sans）。
+  和文と欧文は役割ごとに別々に指定でき、\verb|\kkbfamily{<名前>}| で切り替える。
+\end{frame}
+
+\begin{frame}{数式}
+  本文中の数式 $f(x) = \sum_{n=0}^{\infty} a_n x^n$ も本文と同じ大きさで組む。
+  \[
+    \int_{0}^{1} x^{2}\,dx = \frac{1}{3},
+    \qquad
+    \sum_{n=1}^{\infty} \frac{1}{n^{2}} = \frac{\pi^{2}}{6}
+  \]
+  {\small 数式フォントは \texttt{font/math} で替える（unicode-math）。}
+\end{frame}
+
+\begin{frame}[fragile, kkb={font={size=30, scale=1.3}}]{この1枚だけ大きく}
+  \verb|\begin{frame}[kkb={font={size=30, scale=1.3}}]|
+
+  \medskip
+  本文 30 単位、\verb|\large| 以上は 1.3 倍ずつ。次のフレームでは元に戻る。
+
+  \medskip
+  {\Large 見出し程度の大きさ Large\par}
+\end{frame}
+
+\begin{frame}[fragile]{任意の大きさ}
+  % 本文の先頭を { で始めると beamer が副題として読むので、\noindent から始める
+  \noindent{\kkbfontsize{96}[1]1.3\,s} {\kkbfontsize{48}[1]→} {\kkbfontsize{96}[1]34\,ms}\par
+
+  \medskip
+  \verb|\kkbfontsize{96}[1]|：96 単位、行送り 1 倍。用紙を替えても比率は同じ。
+\end{frame}

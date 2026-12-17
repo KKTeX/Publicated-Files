@@ -1,0 +1,62 @@
+% kkbeamer-font の命令の検査。利用者が fontspec や kkbeamer の命令で作った書体の切り替えを照合する。
+%  - kkbeamer の後に書いた fontspec の命令が勝つ
+%  - \kkbNewFontFamily（欧文＋和文の組、weights、text-command）と \kkbRenewFontFamily
+%  - 役割に足したウェイトと \kkbweight
+%  - 和文だけ・欧文だけの組、生の \newfontfamily / \newjfontfamily との共存
+%  - \kkbaddfontfeatures
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{geometry/paper = powerpoint}
+
+% 1. kkbeamer の後に書いた fontspec の命令は、そのまま効く
+\setmonofont{SourceSans3-Regular.otf}
+
+% 2. 欧文と和文を組にした切り替え命令。ウェイトを足し、\textheadfont も作る
+\kkbNewFontFamily\headfont{
+  latin = SourceSerif4,    latin-options = {Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold},
+  ja    = HaranoAjiMincho, ja-options    = {Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold},
+  weights = {
+    light = {latin = *-Light, ja = *-Light},
+    w9    = {latin = *-Black, ja = *-Heavy},
+  },
+  text-command = \textheadfont,
+}
+
+% 3. 既存の役割にウェイトを足す（フォント名は変えない）
+\kkbeamersetup{font/sans = {weights = {light = {latin=*-Light, ja=*-Light}, semibold = {latin=*-Semibold, ja=*-Medium}}}}
+
+% 4. 既存の命令を作り直す（kkbookmaker の \itshape を別書体にする例）
+\kkbRenewFontFamily\itshape{latin = SourceSerif4-RegularIt.otf}
+
+% 5. 和文だけの組
+\kkbNewFontFamily\heavyja{ja = HaranoAjiGothic-Heavy.otf}
+
+% 6. fontspec / luatexja-fontspec の命令で直接作ったものも、そのまま使える
+\newfontfamily\rawfam{SourceCodePro-Bold.otf}
+\newjfontfamily\rawjfam{HaranoAjiMincho-Light.otf}
+
+\input{fonttest-lib}
+
+\begin{document}
+
+\begin{frame}{c1}
+  本文 Body \expectfont{c1 body}{SourceSans3-Regular}{HaranoAjiGothic-Regular}
+  {\ttfamily 等幅 mono \expectfont{c1 user setmonofont}{SourceSans3-Regular}{HaranoAjiGothic-Regular}}
+  {\headfont 見出し Head \expectfont{c1 headfont}{SourceSerif4-Regular}{HaranoAjiMincho-Regular}}
+  {\headfont\bfseries 見出し Head \expectfont{c1 headfont bold}{SourceSerif4-Bold}{HaranoAjiMincho-Bold}}
+  {\headfont\kkbweight{light}細い Light \expectfont{c1 headfont light}{SourceSerif4-Light}{HaranoAjiMincho-Light}}
+  {\headfont\kkbweight{w9}極太 Black \expectfont{c1 headfont w9}{SourceSerif4-Black}{HaranoAjiMincho-Heavy}}
+  {\kkbfamily{headfont}見出し \expectfont{c1 kkbfamily headfont}{SourceSerif4-Regular}{HaranoAjiMincho-Regular}}
+  \textheadfont{見出し Head \expectfont{c1 textheadfont}{SourceSerif4-Regular}{HaranoAjiMincho-Regular}}
+  後 \expectfont{c1 after textheadfont}{SourceSans3-Regular}{HaranoAjiGothic-Regular}
+  {\kkbweight{light}細い Light \expectfont{c1 sans light}{SourceSans3-Light}{HaranoAjiGothic-Light}}
+  {\kkbweight{semibold}中太 Semibold \expectfont{c1 sans semibold}{SourceSans3-Semibold}{HaranoAjiGothic-Medium}}
+  {\kkbweight{sb}中太 sb \expectfont{c1 series name sb}{SourceSans3-Semibold}{HaranoAjiGothic-Medium}}
+  \textit{斜体 Italic \expectfont{c1 renewed itshape}{SourceSerif4-It}{HaranoAjiGothic-Regular}}
+  {\heavyja 極太 Body \expectfont{c1 ja-only family}{SourceSans3-Regular}{HaranoAjiGothic-Heavy}}
+  {\rawfam\rawjfam 直接 Raw \expectfont{c1 raw fontspec}{SourceCodePro-Bold}{HaranoAjiMincho-Light}}
+  {\kkbaddfontfeatures{latin={Numbers=OldStyle}}0123\directlua{kkb.contains('c1 kkbaddfontfeatures', '\luaescapestring{\fontname\font}', 'onum')}}
+\end{frame}
+
+\directlua{kkb.summary()}
+\end{document}

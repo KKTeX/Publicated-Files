@@ -1,0 +1,762 @@
+%% kkbeamer-geometry.sty — 用紙の大きさとフレームの寸法
+%%
+%% キー（\kkbeamersetup{ geometry/<key> = ... } または geometry = { <key> = ... }）
+%%   paper        用紙。16:9 のような比（幅 160mm 固定で高さを決める）、
+%%                {960bp,540bp} のような実寸（単位なしは bp）、名前
+%%                （powerpoint = 960×540bp、powerpoint-4:3 = 720×540bp、a4 = 297×210mm）。
+%%                プリアンブル専用。省略時は beamer クラス（aspectratio）の用紙のまま。
+%%   design-width 用紙幅を何単位とみなすか（既定 960）。1単位 = 用紙幅 / design-width。
+%%   margin       左右の余白。margin = 60 で両方、margin = {left=60, right=40} で個別。
+%%   head         用紙上端からタイトル箱の上端まで（headline テンプレートを入れる帯の高さ）
+%%   foot         本文領域の下端から用紙下端まで（footline テンプレートを入れる帯の高さ）
+%%   title-gap    フレームタイトルの箱の下端から本文の上端まで
+%%   valign       本文の縦位置の既定: top / center（上下の空き 1 : 1.5。beamer の c）/
+%%                middle（見出しの下と用紙の下端までの空きを等しく）/ bottom / stretch
+%%   trim         true（既定）で本文の先頭と末尾の空きを取り除く。箱の前後の空き
+%%                （tcolorbox の before/after skip）や \vspace がフレームの端に残ると、
+%%                title-gap と valign の位置がずれるため。\vfill など無限に伸びる空きは残す
+%%   ink          true（既定）で、上下の中央に置くとき（valign=middle）の上下の空きを本文の墨で
+%%                測る。墨のない高さと深さ（表の外側の rowsep、配列や cases の支柱、beamer の
+%%                columns[T] が段の頭に置く高さ、\phantom など）を数えない。墨は字・幅のある罫線・
+%%                画像で、TikZ の絵と回転・拡大した箱は中を見ずに箱全体を墨とする。
+%%                false で本文の箱の高さと深さで測る（以前の置き方）
+%%   guides       true で余白・帯・タイトル下アキの補助線を描く
+%%
+%% 寸法の値は、単位なしの数なら「単位」（用紙幅に比例）、単位付きならその実寸。
+%% 本文中の \kkbunit は 1 単位の長さ（例: \hspace{30\kkbunit}）。
+%% 本文の幅 \kkbbodywidth と、本文に使える高さ \kkbbodyheight（見出しの分を除く）も
+%% \linewidth のように使える（例: \includegraphics[height=.6\kkbbodyheight]{…}）。
+%%
+%% このモジュールは寸法だけを決める。headline / footline / frametitle などの
+%% テンプレート（装飾）は設定しない。
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesExplPackage{kkbeamer-geometry}{2026-12-16}{0.1.0}
+  {kkbeamer: paper size and frame geometry}
+\RequirePackage{tikz}
+
+%% ---------------------------------------------------------------------------
+%% 変数
+%% ---------------------------------------------------------------------------
+\dim_new:N \kkbunit
+%% \kkbu{<数>}: <数> 単位を pt の値（文字列）に展開する。展開だけで値になるので、
+%% 寸法レジスタを受け付けない場所（arrows.meta の矢じりの length など）でも使える
+\cs_new:Npn \kkbu #1 { \dim_eval:n { #1 \kkbunit } }
+
+\tl_new:N  \l__kkbeamer_geometry_paper_tl
+\fp_new:N  \l__kkbeamer_geometry_design_fp
+\tl_new:N  \l__kkbeamer_geometry_left_tl
+\tl_new:N  \l__kkbeamer_geometry_right_tl
+\tl_new:N  \l__kkbeamer_geometry_head_tl
+\tl_new:N  \l__kkbeamer_geometry_foot_tl
+\tl_new:N  \l__kkbeamer_geometry_title_gap_tl
+\tl_new:N  \l__kkbeamer_geometry_valign_tl
+
+%% 他モジュールが読む計算済みの寸法
+\dim_new:N \l_kkbeamer_geometry_paper_wd_dim
+\dim_new:N \l_kkbeamer_geometry_paper_ht_dim
+\dim_new:N \l_kkbeamer_geometry_left_dim
+\dim_new:N \l_kkbeamer_geometry_right_dim
+\dim_new:N \l_kkbeamer_geometry_head_dim
+\dim_new:N \l_kkbeamer_geometry_foot_dim
+\dim_new:N \l_kkbeamer_geometry_title_gap_dim
+\bool_new:N \l_kkbeamer_geometry_guides_bool
+\bool_new:N \l_kkbeamer_geometry_trim_bool
+\bool_set_true:N \l_kkbeamer_geometry_trim_bool
+\bool_new:N \l_kkbeamer_geometry_ink_bool
+\bool_set_true:N \l_kkbeamer_geometry_ink_bool
+
+\seq_new:N  \l__kkbeamer_geometry_tmp_seq
+\clist_new:N \l__kkbeamer_geometry_tmp_clist
+
+%% ---------------------------------------------------------------------------
+%% メッセージ
+%% ---------------------------------------------------------------------------
+\msg_new:nnnn { kkbeamer } { paper-in-body }
+  { geometry/paper~can~only~be~set~in~the~preamble~(ignored:~'#1'). }
+  { The~paper~size~is~fixed~for~the~whole~document. }
+\msg_new:nnnn { kkbeamer } { bad-paper }
+  { Unknown~paper~specification~'#1'. }
+  { Use~a~ratio~(16:9),~a~size~({960bp,540bp})~or~a~name~
+    (powerpoint,~powerpoint-4:3,~a4). }
+\msg_new:nnn { kkbeamer } { bad-design-width }
+  { geometry/design-width~must~be~a~positive~number~(got~'#1'). }
+\msg_new:nnn { kkbeamer } { patch-failed }
+  { Could~not~patch~beamer~internals~(#1).~#2 }
+
+%% ---------------------------------------------------------------------------
+%% キー
+%% ---------------------------------------------------------------------------
+\keys_define:nn { kkbeamer }
+  { geometry .code:n = \keys_set:nn { kkbeamer / geometry } {#1} }
+
+\keys_define:nn { kkbeamer / geometry }
+  {
+    paper .code:n =
+      \kkbeamer_if_preamble:TF
+        { \tl_set:Nn \l__kkbeamer_geometry_paper_tl {#1} }
+        { \msg_error:nnn { kkbeamer } { paper-in-body } {#1} } ,
+    design-width .code:n =
+      \fp_compare:nNnTF {#1} > { 0 }
+        { \fp_set:Nn \l__kkbeamer_geometry_design_fp {#1} }
+        { \msg_error:nnn { kkbeamer } { bad-design-width } {#1} } ,
+    margin .code:n =
+      \tl_if_in:nnTF {#1} { = }
+        { \keys_set:nn { kkbeamer / geometry / margin } {#1} }
+        { \keys_set:nn { kkbeamer / geometry / margin } { left = {#1} , right = {#1} } } ,
+    margin / left  .tl_set:N = \l__kkbeamer_geometry_left_tl ,
+    margin / right .tl_set:N = \l__kkbeamer_geometry_right_tl ,
+    head      .tl_set:N = \l__kkbeamer_geometry_head_tl ,
+    foot      .tl_set:N = \l__kkbeamer_geometry_foot_tl ,
+    title-gap .tl_set:N = \l__kkbeamer_geometry_title_gap_tl ,
+    valign .choices:nn = { top , center , middle , bottom , stretch }
+      {
+        \tl_set:Nx \l__kkbeamer_geometry_valign_tl
+          { \clist_item:nn { t , c , kkbmiddle , b , s } { \l_keys_choice_int } }
+      } ,
+    guides .bool_set:N = \l_kkbeamer_geometry_guides_bool ,
+    guides .default:n  = true ,
+    trim .bool_set:N = \l_kkbeamer_geometry_trim_bool ,
+    trim .default:n  = true ,
+    ink .bool_set:N = \l_kkbeamer_geometry_ink_bool ,
+    ink .default:n  = true ,
+  }
+
+%% フレームオプション kkb={...} で上書きしたときにフレーム終了で戻す変数
+\clist_map_inline:nn
+  {
+    \l__kkbeamer_geometry_design_fp ,
+    \l__kkbeamer_geometry_left_tl , \l__kkbeamer_geometry_right_tl ,
+    \l__kkbeamer_geometry_head_tl , \l__kkbeamer_geometry_foot_tl ,
+    \l__kkbeamer_geometry_title_gap_tl , \l__kkbeamer_geometry_valign_tl ,
+    \l_kkbeamer_geometry_guides_bool , \l_kkbeamer_geometry_trim_bool ,
+    \l_kkbeamer_geometry_ink_bool
+  }
+  { \kkbeamer_register_state:N #1 }
+
+%% 既定値（テーマやプリセットが上書きする前提の、素の値）
+\fp_set:Nn \l__kkbeamer_geometry_design_fp { 960 }
+\tl_set:Nn \l__kkbeamer_geometry_left_tl      { 56 }
+\tl_set:Nn \l__kkbeamer_geometry_right_tl     { 56 }
+\tl_set:Nn \l__kkbeamer_geometry_head_tl      { 40 }
+\tl_set:Nn \l__kkbeamer_geometry_foot_tl      { 32 }
+\tl_set:Nn \l__kkbeamer_geometry_title_gap_tl { 24 }
+\tl_set:Nn \l__kkbeamer_geometry_valign_tl    { t }
+
+%% ---------------------------------------------------------------------------
+%% 用紙の指定を読む
+%% ---------------------------------------------------------------------------
+%% 単位なしの数か（60, 12.5, -3 など）
+\cs_new_protected:Npn \__kkbeamer_geometry_if_number:nTF #1
+  { \regex_match:nnTF { \A \s* [+\-]? ( \d+ \.? \d* | \. \d+ ) \s* \Z } {#1} }
+
+%% #1 に、#2（単位なしなら #3 倍、単位付きならそのまま）を設定する
+\cs_new_protected:Npn \__kkbeamer_geometry_to_dim:Nnn #1#2#3
+  {
+    \__kkbeamer_geometry_if_number:nTF {#2}
+      { \dim_set:Nn #1 { \fp_to_dim:n { (#2) * #3 } } }
+      { \dim_set:Nn #1 {#2} }
+  }
+\cs_generate_variant:Nn \__kkbeamer_geometry_to_dim:Nnn { NV , Ne }
+
+\cs_new_protected:Npn \__kkbeamer_geometry_set_paper:nn #1#2
+  {
+    \dim_set:Nn \l_kkbeamer_geometry_paper_wd_dim {#1}
+    \dim_set:Nn \l_kkbeamer_geometry_paper_ht_dim {#2}
+  }
+
+\cs_new_protected:Npn \__kkbeamer_geometry_parse_paper:n #1
+  {
+    \str_case_e:nnF { \tl_trim_spaces:n {#1} }
+      {
+        { powerpoint }     { \__kkbeamer_geometry_set_paper:nn { 960bp } { 540bp } }
+        { powerpoint-4:3 } { \__kkbeamer_geometry_set_paper:nn { 720bp } { 540bp } }
+        { a4 }             { \__kkbeamer_geometry_set_paper:nn { 297mm } { 210mm } }
+      }
+      {
+        \regex_extract_once:nnNTF
+          { \A \s* ( \d+ \.? \d* ) \s* : \s* ( \d+ \.? \d* ) \s* \Z }
+          {#1} \l__kkbeamer_geometry_tmp_seq
+          {
+            %% 比は幅 160mm 固定（beamer の 16:9 / 16:10 と同じ幅）
+            \__kkbeamer_geometry_set_paper:nn { 160mm }
+              {
+                \fp_to_dim:n
+                  {
+                    160mm * ( \seq_item:Nn \l__kkbeamer_geometry_tmp_seq { 3 } )
+                          / ( \seq_item:Nn \l__kkbeamer_geometry_tmp_seq { 2 } )
+                  }
+              }
+          }
+          {
+            \clist_set:Nn \l__kkbeamer_geometry_tmp_clist {#1}
+            \int_compare:nNnTF { \clist_count:N \l__kkbeamer_geometry_tmp_clist } = { 2 }
+              {
+                \__kkbeamer_geometry_to_dim:Nen \l_kkbeamer_geometry_paper_wd_dim
+                  { \clist_item:Nn \l__kkbeamer_geometry_tmp_clist { 1 } } { 1bp }
+                \__kkbeamer_geometry_to_dim:Nen \l_kkbeamer_geometry_paper_ht_dim
+                  { \clist_item:Nn \l__kkbeamer_geometry_tmp_clist { 2 } } { 1bp }
+              }
+              {
+                \msg_error:nnn { kkbeamer } { bad-paper } {#1}
+                \__kkbeamer_geometry_set_paper:nn { \paperwidth } { \paperheight }
+              }
+          }
+      }
+  }
+\cs_generate_variant:Nn \__kkbeamer_geometry_parse_paper:n { V }
+
+%% ---------------------------------------------------------------------------
+%% 計算と反映
+%% ---------------------------------------------------------------------------
+%% 用紙寸法 → 単位 → 各寸法 を計算する（beamer には触らない）
+\cs_new_protected:Npn \__kkbeamer_geometry_compute:
+  {
+    \bool_lazy_and:nnTF
+      { \kkbeamer_if_preamble_p: }
+      { ! \tl_if_empty_p:N \l__kkbeamer_geometry_paper_tl }
+      { \__kkbeamer_geometry_parse_paper:V \l__kkbeamer_geometry_paper_tl }
+      { \__kkbeamer_geometry_set_paper:nn { \paperwidth } { \paperheight } }
+    \dim_set:Nn \kkbunit
+      { \fp_to_dim:n { \l_kkbeamer_geometry_paper_wd_dim / \l__kkbeamer_geometry_design_fp } }
+    \__kkbeamer_geometry_to_dim:NVn \l_kkbeamer_geometry_left_dim
+      \l__kkbeamer_geometry_left_tl { \kkbunit }
+    \__kkbeamer_geometry_to_dim:NVn \l_kkbeamer_geometry_right_dim
+      \l__kkbeamer_geometry_right_tl { \kkbunit }
+    \__kkbeamer_geometry_to_dim:NVn \l_kkbeamer_geometry_head_dim
+      \l__kkbeamer_geometry_head_tl { \kkbunit }
+    \__kkbeamer_geometry_to_dim:NVn \l_kkbeamer_geometry_foot_dim
+      \l__kkbeamer_geometry_foot_tl { \kkbunit }
+    \__kkbeamer_geometry_to_dim:NVn \l_kkbeamer_geometry_title_gap_dim
+      \l__kkbeamer_geometry_title_gap_tl { \kkbunit }
+  }
+
+%% 本文中で左右余白を変える。geometry の \geometry はプリアンブル専用なので、
+%% geometry と beamer が版面の左右に使う値を直接書き換える（すべて局所代入。
+%% フレームオプション kkb={...} から呼ばれたときはフレーム終了で元に戻る）。
+\cs_new_protected:Npn \__kkbeamer_geometry_set_hmargins:
+  {
+    \dim_set_eq:NN \beamer@leftmargin  \l_kkbeamer_geometry_left_dim
+    \dim_set_eq:NN \beamer@rightmargin \l_kkbeamer_geometry_right_dim
+    \tl_set:Nx \Gm@lmargin
+      { \dim_eval:n { \l_kkbeamer_geometry_left_dim + \beamer@leftsidebar } }
+    \tl_set:Nx \Gm@rmargin
+      { \dim_eval:n { \l_kkbeamer_geometry_right_dim + \beamer@rightsidebar } }
+    \dim_set:Nn \oddsidemargin { \Gm@lmargin - 1in - \hoffset }
+    \dim_set_eq:NN \evensidemargin \oddsidemargin
+    \dim_set:Nn \textwidth { \paperwidth - \Gm@lmargin - \Gm@rmargin }
+    \dim_set_eq:NN \linewidth   \textwidth
+    \dim_set_eq:NN \hsize       \textwidth
+    \dim_set_eq:NN \columnwidth \textwidth
+    \dim_set_eq:NN \framewidth  \textwidth
+  }
+
+\cs_new_protected:Npn \kkbeamer@applyvalign
+  {
+    \exp_args:Nnx \setkeys { beamerframe } { \l__kkbeamer_geometry_valign_tl }
+    \str_if_eq:VnTF \l__kkbeamer_geometry_valign_tl { c }
+      { \beamer@centeredtrue } { \beamer@centeredfalse }
+  }
+
+\cs_new_protected:Npn \__kkbeamer_geometry_update:
+  {
+    \__kkbeamer_geometry_compute:
+    \kkbeamer_if_preamble:TF
+      {
+        \tl_if_empty:NF \l__kkbeamer_geometry_paper_tl
+          {
+            \geometry
+              {
+                papersize =
+                  {
+                    \dim_use:N \l_kkbeamer_geometry_paper_wd_dim ,
+                    \dim_use:N \l_kkbeamer_geometry_paper_ht_dim
+                  }
+              }
+          }
+        \setbeamersize
+          {
+            text~margin~left  = \l_kkbeamer_geometry_left_dim ,
+            text~margin~right = \l_kkbeamer_geometry_right_dim
+          }
+      }
+      { \__kkbeamer_geometry_set_hmargins: }
+    \kkbeamer@applyvalign
+  }
+\kkbeamer_register_update:n { \__kkbeamer_geometry_update: }
+
+%% \begin{document} 時点で用紙が確定してから単位を測り直す
+\AtBeginDocument { \__kkbeamer_geometry_compute: }
+
+%% ---------------------------------------------------------------------------
+%% 補助線の注記（単位と mm で表示）
+%% ---------------------------------------------------------------------------
+\cs_new:Npn \__kkbeamer_geometry_fmt:N #1
+  {
+    \fp_eval:n { round ( #1 / \kkbunit , 1 ) }
+    \,(\fp_eval:n { round ( \dim_to_decimal_in_unit:nn {#1} { 1mm } , 1 ) }mm)
+  }
+\cs_new:Npn \kkbeamer@guidelabel
+  {
+    paper~\fp_eval:n { round ( \dim_to_decimal_in_unit:nn { \paperwidth } { 1mm } , 1 ) }
+    \,\texttimes\,
+    \fp_eval:n { round ( \dim_to_decimal_in_unit:nn { \paperheight } { 1mm } , 1 ) }mm
+    \quad 1~unit~=~\fp_eval:n { round ( \dim_to_decimal_in_unit:nn { \kkbunit } { 1mm } , 4 ) }mm
+    \quad (design-width~\fp_use:N \l__kkbeamer_geometry_design_fp) \\
+    left~\__kkbeamer_geometry_fmt:N \l_kkbeamer_geometry_left_dim
+    \quad right~\__kkbeamer_geometry_fmt:N \l_kkbeamer_geometry_right_dim
+    \quad head~\__kkbeamer_geometry_fmt:N \l_kkbeamer_geometry_head_dim
+    \quad foot~\__kkbeamer_geometry_fmt:N \l_kkbeamer_geometry_foot_dim
+    \quad title-gap~\__kkbeamer_geometry_fmt:N \l_kkbeamer_geometry_title_gap_dim
+  }
+
+%% 通常の catcode 側（TikZ や beamer の内部）から使う別名
+\cs_new_eq:NN \kkbeamer@headdim     \l_kkbeamer_geometry_head_dim
+\cs_new_eq:NN \kkbeamer@footdim     \l_kkbeamer_geometry_foot_dim
+\cs_new_eq:NN \kkbeamer@titlegapdim \l_kkbeamer_geometry_title_gap_dim
+\cs_new:Npn \kkbeamer@ifguides { \bool_if:NTF \l_kkbeamer_geometry_guides_bool }
+\cs_new_protected:Npn \kkbeamer@patchwarning #1#2
+  { \msg_warning:nnnn { kkbeamer } { patch-failed } {#1} {#2} }
+
+%% headline / footline テンプレートの出力を、高さ head / foot の箱に入れる。
+%% 箱の中では中身は上詰め。テンプレート側で \vfill を使えば下詰めや中央にできる。
+%% 中身が帯より高ければ下へはみ出す（寸法は変わらない）。
+\cs_new_protected:Npn \kkbeamer@band #1#2
+  {
+    \str_case:nnF {#1}
+      {
+        { headline } { \vbox_to_ht:nn { \l_kkbeamer_geometry_head_dim } { #2 \vss } }
+        { footline } { \vbox_to_ht:nn { \l_kkbeamer_geometry_foot_dim } { #2 \vss } }
+      }
+      {#2}
+  }
+
+\ExplSyntaxOff
+%% ===========================================================================
+%% beamer との接続（通常の catcode。TikZ のキーや beamer の内部を空白込みで書くため）
+%%
+%% geometry は寸法だけを決め、headline / footline / frametitle などのテンプレート
+%% （装飾）には触らない。テンプレートを組む beamer の処理の側で、寸法を固定する。
+%% ===========================================================================
+
+%% --- 上下の帯 ------------------------------------------------------------------
+%% beamer は headline / footline テンプレートの中身の高さを測って帯の高さにする。
+%% テンプレートの出力を \kkbeamer@band で包み、帯の高さを head / foot に固定する。
+%% （背景キャンバスは headline の箱の上端に合わせて置かれるので、箱の外ではなく
+%%   テンプレートの出力そのものを包む必要がある）
+%% plain フレームでも同じ高さになるが、beamer は plain では本文を \headheight だけ
+%% 上へ戻し、ページスタイル empty で帯を描かないので、用紙全面がそのまま使える。
+\patchcmd\beamer@typesetheadorfoot
+  {\usebeamertemplate***{#1}}
+  {\kkbeamer@band{#1}{\usebeamertemplate***{#1}}}
+  {}
+  {\kkbeamer@patchwarning{head/foot}{head and foot will follow the template heights.}}
+
+%% beamer は footline の高さに 4pt を足して本文領域を縮める。foot を
+%% 「本文領域の下端から用紙下端まで」の正確な寸法にするため、その 4pt を戻す。
+\g@addto@macro\beamer@calculateheadfoot{%
+  \advance\footheight by -4pt
+  \footskip=\footheight
+  \advance\textheight by 4pt
+  \@colht\textheight
+  \@colroom\textheight
+  \vsize\textheight}
+
+%% --- フレームタイトルと本文の間 ------------------------------------------------
+%% beamer はタイトル箱を \vbox{} の後に置くので、行送りのグルーでタイトルが下がる。
+%% また後ろに 0.25em を足す。どちらも外し、タイトル箱の上端 = head、
+%% 本文の上端 = タイトル箱の下端 + title-gap にする。
+\newcommand\kkbeamer@aftertitle{%
+  \kkbeamer@ifguides{\kkbeamer@drawgapguide\nointerlineskip}{}%
+  \kkbeamer@reportlayout
+  \vskip\kkbeamer@titlegapdim}
+%% 検査用（tools/layout-check.py）: ページを出力するときに、タイトル箱の下端の位置と
+%% その時点の寸法をログに書く。KKLAYOUT <ページ> <下端の y（sp、用紙の下端から）>
+%%   <用紙の幅> <用紙の高さ> <左余白> <右余白> <foot> <title-gap>（どれも sp）
+\newcommand\kkbeamer@reportlayout{%
+  \savepos
+  \edef\kkbeamer@tmp{\noexpand\write-1{KKLAYOUT
+    \noexpand\number\noexpand\c@page\space\noexpand\number\noexpand\lastypos\space
+    \number\paperwidth\space\number\paperheight\space
+    \number\dimexpr\Gm@lmargin\relax\space\number\dimexpr\Gm@rmargin\relax\space\number\kkbeamer@footdim\space
+    \number\kkbeamer@titlegapdim}}%
+  \kkbeamer@tmp}
+\patchcmd\endbeamer@frameslide
+  {\vbox{}{\parskip0pt\usebeamertemplate***{frametitle}\vskip0.25em}}
+  {\vbox{}\nointerlineskip{\parskip0pt\usebeamertemplate***{frametitle}\par}%
+   \nointerlineskip\kkbeamer@aftertitle}
+  {}
+  {\kkbeamer@patchwarning{frametitle}{title position and title-gap are not exact.}}
+
+%% --- 本文の幅と高さ（本文の中で使う相対長さ）--------------------------------------
+%% 普通の文書の \linewidth・\textwidth・\textheight にあたる長さ。width=.5\kkbbodywidth、
+%% height=.6\kkbbodyheight のように、用紙や余白、見出しが変わっても追随する寸法を書ける。
+%%   \kkbbodywidth   本文の幅。段組（column）や minipage・箱の中でも、フレームの本文の幅のまま
+%%                    （\linewidth と \textwidth は段組の中では段の幅になる）
+%%   \kkbbodyheight  本文に使える高さ。見出しの下端から title-gap をあけた所から、本文領域の
+%%                    下端（フッターの帯の上端）まで。見出しのないフレームは head の下から、
+%%                    plain は用紙の高さ。見出しが2行になれば、その分だけ減る。
+%%                    縦位置 middle では、上下の空きを釣り合わせたまま帯に入らない高さ
+%%                    （title-gap と foot の差だけ低い。上下とも空きが大きいほうにそろう）
+%% beamer は見出しを本文の後で組むので、本文の始めと \frametitle・\framesubtitle のたびに、
+%% 見出しを1度組んで高さを測る（その中では警告と箱のはみ出しの報告を出さない。本番で出るため）。
+\newdimen\kkbbodywidth
+\newdimen\kkbbodyheight
+\ExplSyntaxOn
+\cs_new_protected:Npn \kkbeamer@measurebody
+  {
+    \ifbeamer@plainframe
+      \dim_gset_eq:NN \kkbbodyheight \paperheight
+    \else
+      \dim_gset_eq:NN \kkbbodyheight \textheight
+      \tl_if_empty:NF \beamer@frametitle
+        {
+          \group_begin:
+            %% 本番の見出しで同じ警告が出るので、測るときは警告と箱の報告を出さない
+            \msg_redirect_module:nnn { kkbeamer } { warning } { none }
+            \cs_set_eq:NN \GenericWarning \use_none:nn
+            \int_set:Nn \hbadness { 10000 }
+            \int_set:Nn \vbadness { 10000 }
+            \dim_set_eq:NN \hfuzz \c_max_dim
+            \dim_set_eq:NN \vfuzz \c_max_dim
+            \vbox_set:Nn \l_tmpa_box
+              {
+                \vbox{} \nointerlineskip
+                { \parskip \c_zero_skip \usebeamertemplate***{frametitle} \par }
+              }
+            \dim_gset:Nn \kkbbodyheight
+              {
+                \kkbbodyheight - \box_ht:N \l_tmpa_box - \box_dp:N \l_tmpa_box
+                - \l_kkbeamer_geometry_title_gap_dim
+              }
+          \group_end:
+        }
+    \fi
+    %% 本文の上下に足す空きの自然長（middle の下の空きは title-gap − foot で、負にもなる）。
+    %% 下の空きが負のとき、本文の高さが「本文領域 − |負の分|」を超えると、釣り合わせた位置で
+    %% 本文の下端が帯に入る。正のときは本文と空きの和が本文領域に収まる高さまで
+    \dim_gset:Nn \kkbbodyheight
+      {
+        \kkbbodyheight - \beamer@frametopskip
+        - \dim_abs:n { \beamer@framebottomskip }
+      }
+  }
+\cs_new_protected:Npn \kkbeamer@bodystart
+  {
+    \dim_gset_eq:NN \kkbbodywidth \textwidth
+    \kkbeamer@measurebody
+  }
+\AtBeginDocument
+  {
+    \dim_gset_eq:NN \kkbbodywidth \textwidth
+    \dim_gset_eq:NN \kkbbodyheight \textheight
+  }
+\ExplSyntaxOff
+\pretocmd\beamer@checkframetitle{\kkbeamer@bodystart}{}
+  {\kkbeamer@patchwarning{body size}{\string\kkbbodywidth\space and \string\kkbbodyheight\space are not measured.}}
+\apptocmd\beamer@@frametitle{\kkbeamer@measurebody}{}
+  {\kkbeamer@patchwarning{frame title}{\string\kkbbodyheight\space does not follow \string\frametitle.}}
+\ifx\beamer@aftersubtitle\relax
+  \def\beamer@aftersubtitle{\kkbeamer@measurebody}
+\else
+  \kkbeamer@patchwarning{frame subtitle}{\string\kkbbodyheight\space does not follow \string\framesubtitle.}
+\fi
+
+%% --- 本文の縦位置 --------------------------------------------------------------
+%% beamer の t は本文の上に 0.2cm を足す。本文の開始位置を title-gap だけで決めるため 0 にする。
+\define@key{beamerframe}{t}[true]{%
+  \beamer@frametopskip=0pt\relax
+  \beamer@framebottomskip=0pt plus 1fill\relax
+  \beamer@frametopskipautobreak=\beamer@frametopskip\relax
+  \beamer@framebottomskipautobreak=\beamer@framebottomskip\relax}
+
+%% middle: 見出しの下端から本文までと、本文から用紙の下端までを同じ空きにする（beamer の c は
+%% 上下の伸びが 1 : 1.5 で、上にはさらに title-gap が足されるので下が狭く見える）。
+%% 上 = title-gap + 伸び、下 = foot + (title-gap − foot) + 伸び = title-gap + 伸び。
+%% [kkbmiddle] でフレーム単位でも使える
+\define@key{beamerframe}{kkbmiddle}[true]{%
+  \beamer@frametopskip=0pt plus 1fill\relax
+  \beamer@framebottomskip=\dimexpr\kkbeamer@titlegapdim-\kkbeamer@footdim\relax plus 1fill\relax
+  \beamer@frametopskipautobreak=0pt plus .5\paperheight\relax
+  \beamer@framebottomskipautobreak=0pt plus .5\paperheight\relax}
+
+%% --- 本文の先頭と末尾の空き ------------------------------------------------------
+%% フレームの本文は \vbox{} の後から始まるので、最初の箱にも tcolorbox の before skip
+%% （と .3\baselineskip の補い）が入り、最後の箱の after skip も残る。本文の箱を組み終えた
+%% 時点で、先頭と末尾にある有限の空き（グルー・カーン・ペナルティ）を取り除く。
+%% \vfill のような無限に伸びる空きと、高さのない箱（ハイパーリンクの的など）は残す。
+\directlua{
+  kkbeamer = kkbeamer or {}
+  local GLUE, KERN, PENALTY = node.id("glue"), node.id("kern"), node.id("penalty")
+  local HLIST, VLIST, RULE = node.id("hlist"), node.id("vlist"), node.id("rule")
+  local function removable(n)
+    local id = n.id
+    if id == GLUE then return n.stretch_order == 0 and n.shrink_order == 0 end
+    return id == KERN or id == PENALTY
+  end
+  local function solid(n)
+    local id = n.id
+    if id == HLIST or id == VLIST or id == RULE then return n.height + n.depth > 0 end
+    return id == GLUE and not removable(n)
+  end
+  local function strip(head, start, step)
+    local n = start
+    while n and not solid(n) do
+      local nxt = step(n)
+      if removable(n) then head = node.remove(head, n); node.free(n) end
+      n = nxt
+    end
+    return head
+  end
+  function kkbeamer.trim_body(boxnum)
+    local b = tex.getbox(boxnum)
+    if not b or b.id \string~= VLIST then return end
+    local head = b.head
+    b.head = nil
+    head = strip(head, head, function(n) return n.next end)
+    if head then head = strip(head, node.tail(head), function(n) return n.prev end) end
+    tex.setbox("global", boxnum, head and node.vpack(head) or nil)
+  end
+}
+\newcommand\kkbeamer@trimbody{%
+  \ifnum\csname l_kkbeamer_geometry_trim_bool\endcsname=\@ne
+    \directlua{kkbeamer.trim_body(\number\beamer@framebox)}%
+  \fi
+  \kkbeamer@inkbody}
+
+%% --- 上下の中央を墨で測る（ink）-----------------------------------------------------
+%% valign=middle は本文の箱の高さと深さを、上下の伸びる空きで挟んで釣り合わせる。箱の中に
+%% 墨のない高さ・深さ（表の外側の rowsep、配列の支柱、columns[T] が段の頭に置く高さなど）が
+%% あると、見かけの空きがずれる。本文の箱の中を下りて墨の上端と下端を求め、最初の箱の上端から
+%% 墨の上端までと、墨の下端から最後の箱の下端までを負のカーンで打ち消す。
+%%   墨: 字（欧文は字形の高さと深さ、和文は LuaTeX-ja が字に持たせる仮想ボディ）、幅のある罫線、
+%%       画像、引き伸ばしの罫線と箱
+%%   墨に数えない: 幅 0 の罫線（\strut、配列の支柱）、中身のない箱（\phantom）、空き
+%%   中を見ない: TikZ の絵（pgf が絵を置く命令で印を付ける）と、graphicx の回転・拡大の箱
+%%               （中身を pdf の変換行列で動かすので、箱の中の位置が見た目と違う）。箱全体を墨とする
+%%   大きさのない絵（overlay の TikZ）を持つ箱: 絵は箱の外に描けるので、絵を持つ箱（幅 0 の箱を
+%%               通して持つ行など）を、箱全体の墨とする。囲み線の分だけ高さを足した箱（ivory の
+%%               kkbbench）は、その寸法がそのまま墨になる
+%% 本文の頭と末尾にある空き（trim=false のときの \vspace など）は打ち消さない。
+%% 上下の空きの伸びが同じ（valign=middle や、自分で書いた等しい伸びの空き）のときだけ使う。
+%% beamer の c（上 1 : 下 1.5）と、ページを分けるフレーム（allowframebreaks）には使わない。
+\newattribute\kkbeamer@pictureattr
+\directlua{
+  kkbeamer = kkbeamer or {}
+  local HLIST, VLIST, RULE, GLYPH = node.id("hlist"), node.id("vlist"), node.id("rule"), node.id("glyph")
+  local GLUE, KERN, DISC, WHATSIT = node.id("glue"), node.id("kern"), node.id("disc"), node.id("whatsit")
+  local RUNNING = -1073741824
+  local SAVE, SETMATRIX = node.subtype("pdf_save"), node.subtype("pdf_setmatrix")
+  local PICTURE = luatexbase.attributes["kkbeamer@pictureattr"]
+  local has_attribute, effective_glue = node.has_attribute, node.effective_glue
+  local ICFLAG, PACKED, ICBASE
+  local function jabody(n)
+    if ICFLAG == nil then
+      ICFLAG = false
+      local t = luatexja and luatexja.icflag_table
+      if t and t.PACKED and t.PROCESSED_BEGIN_FLAG then
+        ICFLAG, PACKED, ICBASE = luatexbase.attributes["ltj@icflag"], t.PACKED, t.PROCESSED_BEGIN_FLAG
+      end
+    end
+    local v = ICFLAG and has_attribute(n, ICFLAG)
+    return v and math.fmod(v, ICBASE) == PACKED
+  end
+  local function picture(n) return PICTURE and has_attribute(n, PICTURE) == 1 end
+  local function holds_overlay(n)
+    for c in node.traverse(n.head) do
+      if c.id == HLIST or c.id == VLIST then
+        if picture(c) then
+          if c.width == 0 or c.height + c.depth <= 0 then return true end
+        elseif c.width == 0 and holds_overlay(c) then
+          return true
+        end
+      end
+    end
+    return false
+  end
+  local function mark(st, a, b)
+    if a < st.top then st.top = a end
+    if b > st.bottom then st.bottom = b end
+  end
+  local function transforms(n)
+    for c in node.traverse_id(WHATSIT, n.head) do
+      if c.subtype == SAVE or c.subtype == SETMATRIX then return true end
+    end
+    return false
+  end
+  local function transformed(n)
+    if transforms(n) then return true end
+    for c in node.traverse(n.head) do
+      if (c.id == HLIST or c.id == VLIST) and transforms(c) then return true end
+    end
+    return false
+  end
+  local hitems, vitems
+  local function box(st, n, top)
+    local h, d = n.height, n.depth
+    if picture(n) then
+      if n.width \string~= 0 and h + d > 0 then mark(st, top, top + h + d) end
+    elseif transformed(n) or holds_overlay(n) then
+      if h + d > 0 then mark(st, top, top + h + d) end
+    elseif n.id == HLIST then
+      hitems(st, n.head, top + h, n)
+    else
+      vitems(st, n.head, top, n)
+    end
+  end
+  local function hrule(st, n, base, parent)
+    local h, d = n.height, n.depth
+    if h == RUNNING then h = parent.height end
+    if d == RUNNING then d = parent.depth end
+    if h + d > 0 then mark(st, base - h, base + d) end
+  end
+  hitems = function(st, head, base, parent)
+    for n in node.traverse(head) do
+      local id = n.id
+      if id == GLYPH then
+        local h, d, y = n.height, n.depth, n.yoffset or 0
+        if h + d > 0 then mark(st, base - h - y, base + d - y) end
+      elseif id == HLIST or id == VLIST then
+        box(st, n, base + n.shift - n.height)
+      elseif id == RULE then
+        if n.width \string~= 0 or jabody(n) then hrule(st, n, base, parent) end
+      elseif id == DISC then
+        hitems(st, n.replace, base, parent)
+      elseif id == GLUE and n.leader and effective_glue(n, parent) > 0 then
+        local l = n.leader
+        if l.id == RULE then hrule(st, l, base, parent) else box(st, l, base - l.height) end
+      end
+    end
+  end
+  vitems = function(st, head, top, parent)
+    local y = top
+    for n in node.traverse(head) do
+      local id = n.id
+      if id == HLIST or id == VLIST then
+        box(st, n, y)
+        y = y + n.height + n.depth
+      elseif id == RULE then
+        if n.width \string~= 0 and n.height + n.depth > 0 then mark(st, y, y + n.height + n.depth) end
+        y = y + n.height + n.depth
+      elseif id == GLUE then
+        local s = effective_glue(n, parent)
+        if n.leader and s > 0 and (n.leader.id \string~= RULE or n.leader.width \string~= 0) then
+          mark(st, y, y + s)
+        end
+        y = y + s
+      elseif id == KERN then
+        y = y + n.kern
+      end
+    end
+  end
+  kkbeamer.ink_trace = kkbeamer.ink_trace or false
+  function kkbeamer.ink_body(boxnum)
+    local b = tex.getbox(boxnum)
+    if not b or b.id \string~= VLIST or not b.head then return end
+    local st = { top = math.huge, bottom = -math.huge }
+    vitems(st, b.head, 0, b)
+    local first, last, ftop, lbot, y = nil, nil, 0, 0, 0
+    for n in node.traverse(b.head) do
+      local id, size = n.id, 0
+      if id == HLIST or id == VLIST or id == RULE then
+        size = n.height + n.depth
+        if size > 0 then
+          if not first then first, ftop = n, y end
+          last, lbot = n, y + size
+        end
+      elseif id == GLUE then
+        size = effective_glue(n, b)
+      elseif id == KERN then
+        size = n.kern
+      end
+      y = y + size
+    end
+    if not first or st.top > st.bottom then return end
+    local above, below = st.top - ftop, lbot - st.bottom
+    if kkbeamer.ink_trace then
+      texio.write_nl("log", "KKINKTRACE " .. tex.count["c@page"] .. " " .. math.floor(above + 0.5)
+        .. " " .. math.floor(below + 0.5))
+    end
+    if above == 0 and below == 0 then return end
+    local head = b.head
+    b.head = nil
+    if above \string~= 0 then
+      local k = node.new(KERN, 1)
+      k.kern = -above
+      head = node.insert_before(head, first, k)
+    end
+    if below \string~= 0 then
+      local k = node.new(KERN, 1)
+      k.kern = -below
+      head = node.insert_after(head, last, k)
+    end
+    tex.setbox("global", boxnum, (node.vpack(head)))
+  end
+}
+\newcommand\kkbeamer@inkbody{%
+  \ifnum\csname l_kkbeamer_geometry_ink_bool\endcsname=\@ne
+    \ifbeamer@autobreak\else
+      \ifnum\gluestretchorder\beamer@frametopskip>\z@
+        \ifnum\gluestretchorder\beamer@frametopskip=\gluestretchorder\beamer@framebottomskip\relax
+          \ifdim\gluestretch\beamer@frametopskip=\gluestretch\beamer@framebottomskip
+            \directlua{kkbeamer.ink_body(\number\beamer@framebox)}%
+          \fi
+        \fi
+      \fi
+    \fi
+  \fi}
+%% TikZ の絵の箱に印を付ける。pgf は絵を組み終えると \pgfsys@typesetpicturebox で、絵の外枠の
+%% 寸法を持つ箱を作って置く。その間だけ属性を立てて、作られる箱に印を残す（中身には触らない）
+\ifdefined\pgfsys@typesetpicturebox
+  \let\kkbeamer@pgftypesetpicturebox\pgfsys@typesetpicturebox
+  \def\pgfsys@typesetpicturebox#1{%
+    \edef\kkbeamer@pictureattrsaved{\the\kkbeamer@pictureattr}%
+    \kkbeamer@pictureattr=\@ne
+    \kkbeamer@pgftypesetpicturebox#1%
+    \kkbeamer@pictureattr=\kkbeamer@pictureattrsaved\relax}
+\else
+  \kkbeamer@patchwarning{TikZ picture}{valign=middle will look inside TikZ pictures.}
+\fi
+\patchcmd\endbeamer@frameslide
+  {\end{beamer@framepauses}\egroup}
+  {\end{beamer@framepauses}\egroup\kkbeamer@trimbody}
+  {}
+  {\kkbeamer@patchwarning{frame body}{leading and trailing skips are kept.}}
+
+%% フレーム開始時の既定（beamer は c か t の2択）を valign の5択にする
+\patchcmd\beamer@@@@frame
+  {\ifbeamer@centered\setkeys{beamerframe}{c}\else\setkeys{beamerframe}{t}\fi}
+  {\kkbeamer@applyvalign}
+  {}
+  {\kkbeamer@patchwarning{frame start}{valign=bottom/stretch will fall back to top.}}
+
+%% --- 補助線 --------------------------------------------------------------------
+%% テンプレートに頼らず、ページを出力する時点で用紙全体に重ねて描く
+%% （shipout/foreground の原点は用紙の左上。各フレームの寸法がそのまま反映される）。
+\AddToHook{shipout/foreground}{%
+  \kkbeamer@ifguides{\put(0,0){\kkbeamer@drawguides}}{}}
+
+\newcommand\kkbeamer@drawguides{%
+  \begin{tikzpicture}[overlay, line width=0.3pt]
+    \fill[red, opacity=0.07] (0,0) rectangle (\Gm@lmargin,-\paperheight);
+    \fill[red, opacity=0.07] (\paperwidth-\Gm@rmargin,0) rectangle (\paperwidth,-\paperheight);
+    \fill[blue, opacity=0.07] (0,0) rectangle (\paperwidth,-\kkbeamer@headdim);
+    \fill[blue, opacity=0.07] (0,-\paperheight+\kkbeamer@footdim) rectangle (\paperwidth,-\paperheight);
+    \draw[red!80!black] (\Gm@lmargin,0) -- (\Gm@lmargin,-\paperheight)
+                        (\paperwidth-\Gm@rmargin,0) -- (\paperwidth-\Gm@rmargin,-\paperheight);
+    \draw[blue!80!black] (0,-\kkbeamer@headdim) -- (\paperwidth,-\kkbeamer@headdim)
+                         (0,-\paperheight+\kkbeamer@footdim) -- (\paperwidth,-\paperheight+\kkbeamer@footdim);
+    \node[anchor=south west, inner sep=1.5pt, align=left, text=black!70,
+          font=\fontsize{4.5}{5.5}\selectfont]
+      at (\Gm@lmargin,-\paperheight) {\kkbeamer@guidelabel};
+  \end{tikzpicture}}
+
+%% タイトル箱の下端から title-gap の範囲を塗る
+\newcommand\kkbeamer@drawgapguide{%
+  \hbox to 0pt{%
+    \begin{tikzpicture}[overlay]
+      \fill[green!60!black, opacity=0.15] (0,0) rectangle (\textwidth,-\kkbeamer@titlegapdim);
+    \end{tikzpicture}}}
+
+\ExplSyntaxOn
+%% 既定値をプリアンブルで反映しておく
+\__kkbeamer_geometry_update:

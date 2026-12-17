@@ -1,0 +1,169 @@
+% valign=middle の上下の空きを墨で測る（geometry/ink）の検査。
+% 用紙 powerpoint（960×540bp）、design-width 960 なので 1 単位 = 1bp。
+% 見出しは高さ 20bp の黒い棒（上端 50、下端 70）。middle では「見出しの下端 → 本文の墨の上端」と
+% 「本文の墨の下端 → 用紙の下端」が等しくなる。tools/test-geometry.sh がページを画像にして
+% 墨の上端と下端を測り、ここで log に書いた期待と照合する。
+%   KKINK <ページ> <ラベル> <下の空き − 上の空きの下限> <上限>
+%   KKINKSAME <ページ> <比べるページ> <ラベル>   墨の上端が同じ高さ
+%   KKINKREL <ページ> <比べるページ> <ラベル> <下限> <上限>   下の空き − 上の空きの、比べるページとの差
+% kkbeamer.ink_trace を true にすると、打ち消した上と下の量（sp）を log に KKINKTRACE で書く。
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\usepackage{tabularray}
+\kkbeamersetup{
+  geometry = {paper = powerpoint, head = 50, foot = 30, title-gap = 20, valign = middle},
+  font = {size = 24},
+}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{}
+\setbeamertemplate{headline}{}
+\setbeamertemplate{frametitle}{\hbox{\vrule width 10bp height 20bp depth 0pt}}
+\makeatletter
+\newcommand\expectdiff[3]{\typeout{KKINK \the\c@page\space #1 #2 #3}}
+\newcommand\expectsame[2]{\typeout{KKINKSAME \the\c@page\space #1 #2}}
+\newcommand\expectrel[4]{\typeout{KKINKREL \the\c@page\space #1 #2 #3 #4}}
+\makeatother
+
+\begin{document}
+\directlua{kkbeamer.ink_trace = true}
+
+% 1. 字だけの本文（和文と欧文）は、箱と墨がほぼ同じなので釣り合う
+\begin{frame}{x}
+  見出しと本文 Typography\par
+  字の上下 gyq\par
+  \expectdiff{text}{-1}{1}
+\end{frame}
+
+% 2–3. 行の頭の高い支柱（幅 0 の罫線）は墨に数えない。ink=false では上が支柱の分だけ広い
+\begin{frame}{x}
+  \rule{0pt}{100bp}Hx\par
+  Hx\par
+  \expectdiff{strut}{-1}{1}
+\end{frame}
+\begin{frame}[kkb={geometry/ink=false}]{x}
+  \rule{0pt}{100bp}Hx\par
+  Hx\par
+  \expectdiff{strut-ink-false}{-1000}{-50}
+\end{frame}
+
+% 4. tblr の外側の rowsep（最初の行の上、最後の行の下）
+\begin{frame}{x}
+  \begin{tblr}{colspec={ll}, rowsep=24bp}
+    行の一 & Alpha \\
+    行の二 & Beta \\
+  \end{tblr}
+  \expectdiff{tblr-rowsep}{-1}{1}
+\end{frame}
+
+% 5. 本文の末尾の cases（配列の最後の行の支柱）
+\begin{frame}{x}
+  本文の行\par
+  $\displaystyle d = \begin{cases} a & (p \ge 0) \\ b & (p < 0) \end{cases}$\par
+  \expectdiff{cases}{-1}{1}
+\end{frame}
+
+% 6. columns[T]（段の頭に見えない高さが入る）
+\begin{frame}{x}
+  \begin{columns}[T]
+    \begin{column}{300bp}左の段の字\par 二行目\end{column}
+    \begin{column}{300bp}右の段の字\par 二行目\par 三行目\end{column}
+  \end{columns}
+  \expectdiff{columns-T}{-1}{1}
+\end{frame}
+
+% 7. \phantom・\vphantom の高さと深さ
+\begin{frame}{x}
+  \vphantom{\rule{1bp}{80bp}}字の行\par
+  字の行\vphantom{\rule[-30bp]{1bp}{30bp}}\par
+  \expectdiff{phantom}{-1}{1}
+\end{frame}
+
+% 8. TikZ の絵は中を見ずに箱全体を墨とする。塗りの下に墨のない 30bp を足した絵は、
+%    箱が釣り合うので、墨の下の空きが 30 広い
+\begin{frame}{x}
+  \tikz{\fill (0,0) rectangle (200bp,50bp); \path (0,0) -- (0,-30bp);}\par
+  \expectdiff{tikz-whole-box}{29}{31}
+\end{frame}
+
+% 9–10. trim=false で残した頭の \vspace は打ち消さない（\vspace のないページより墨の上の空きが 40 広い。
+%       trim=false では行送りの補いなども残るので、同じ書き方で \vspace のないページと比べる）
+\begin{frame}[kkb={geometry/trim=false}]{x}
+  字の行\par
+\end{frame}
+\begin{frame}[kkb={geometry/trim=false}]{x}
+  \vspace*{40bp}
+  字の行\par
+  \expectrel{9}{trim-false-vspace}{-41}{-39}
+\end{frame}
+
+% 11–12. \pause の前後で本文の位置が変わらない（隠れた字も墨として数える）
+\begin{frame}{x}
+  一行目\par
+  \pause
+  \rule{0pt}{60bp}二行目 gyq\par
+  \only<1>{\expectsame{11}{pause-1}}\only<2>{\expectsame{11}{pause-2}}
+\end{frame}
+
+% 13–14. valign=top は ink に関わらず同じ（本文の箱の上端が title-gap の位置）。
+%        kkb={…} は valign を設定の値に戻すので、t や c はその後ろに書く
+\begin{frame}[t]{x}
+  \rule{0pt}{100bp}Hx\par
+  \expectsame{13}{top-ink-true}
+\end{frame}
+\begin{frame}[kkb={geometry/ink=false}, t]{x}
+  \rule{0pt}{100bp}Hx\par
+  \expectsame{13}{top-ink-false}
+\end{frame}
+
+% 15–16. beamer の c（上 1 : 下 1.5）は墨で測らない（箱で測る ink=false と同じ位置）
+\begin{frame}[c]{x}
+  \rule{0pt}{100bp}Hx\par
+  \expectsame{15}{c-ink-true}
+\end{frame}
+\begin{frame}[kkb={geometry/ink=false}, c]{x}
+  \rule{0pt}{100bp}Hx\par
+  \expectsame{15}{c-ink-false}
+\end{frame}
+
+% 17. フレームの ink=false は次のフレームに残らない
+\begin{frame}{x}
+  \rule{0pt}{100bp}Hx\par
+  Hx\par
+  \expectdiff{ink-restored}{-1}{1}
+\end{frame}
+
+% 18. 回転した箱（graphicx）は中を見ずに箱全体を墨とする。中を下りると回す前の棒（高さ 20）を
+%     墨とみなして大きくずれる。回した棒は箱より 1bp ほど下に描かれる（graphicx と LuaTeX の側）
+\begin{frame}{x}
+  \rotatebox{90}{\rule{120bp}{20bp}}\par
+  \expectdiff{rotatebox}{-1.5}{1.5}
+\end{frame}
+
+% 19. tcolorbox は枠と地が墨（中の字ではなく箱の外形で釣り合う）。9–10 の trim=false が
+%     このフレームに残っていると、箱の前後のアキが残って 10 ほどずれる
+\begin{frame}{x}
+  \begin{tcolorbox}[colback=black!20, colframe=black, boxrule=2bp, arc=0pt, top=30bp, bottom=30bp]
+    字の行
+  \end{tcolorbox}
+  \expectdiff{tcolorbox}{-1}{1}
+\end{frame}
+
+% 20. 大きさのない絵（overlay）を持つ行は、行の箱全体を墨とする。絵は行の箱と同じ範囲に描く
+%     （ivory の kkbbench の囲み線と同じ形。中の字だけで測ると、塗りの上が 40 ほど狭くなる）
+\begin{frame}{x}
+  \noindent\rlap{\tikz[overlay]\fill (0,-20bp) rectangle (200bp,100bp);}%
+  \hbox{\vrule width 0pt height 100bp depth 20bp\hspace{20bp}字の行}\par
+  \expectdiff{overlay}{-1}{1}
+\end{frame}
+
+% 21–22. 和字は LuaTeX-ja の仮想ボディ（JFM の高さと深さ）を墨とする。字だけの行は
+%        ink=false（箱で測る）と同じ位置。小書きのかなでも字面では測らない
+\begin{frame}{x}
+  ぁぃぅぇぉ\par
+  \expectsame{21}{ja-body-ink-true}
+\end{frame}
+\begin{frame}[kkb={geometry/ink=false}]{x}
+  ぁぃぅぇぉ\par
+  \expectsame{21}{ja-body-ink-false}
+\end{frame}
+\end{document}

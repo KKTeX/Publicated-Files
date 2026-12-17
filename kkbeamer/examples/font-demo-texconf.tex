@@ -1,0 +1,13 @@
+% font の見本（texconf2026 プリセット: Instrument Sans / Noto Sans JP / JetBrains Mono ほか）
+% Instrument Sans・Noto Sans JP・JetBrains Mono を別途インストールしておく必要がある。
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{
+  geometry/paper = powerpoint,
+  font/preset = texconf2026,
+}
+\setbeamertemplate{navigation symbols}{}   % 装飾は kkbeamer の担当外
+\def\kkbdemodisplay{}
+\begin{document}
+\input{font-demo-body}
+\end{document}

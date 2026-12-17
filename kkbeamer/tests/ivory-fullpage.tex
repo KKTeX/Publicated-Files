@@ -1,0 +1,108 @@
+% look=ivory の全面に描く型（表紙の hero・talk、章の扉）を、縦位置の違うフレームに置いて位置を比べる検査（#24）。
+% 型の中の字の位置を zref-savepos で測り、どのフレーム（[plain]・[plain,t]・[plain,c]・[plain,b]・[plain,kkbmiddle]）でも
+% [plain,t] と同じ位置に来ることを確かめる。talk は右の絵の下端（上下の中央に置く高さ 200 の罫）を用紙の上端から
+% 270 + 100 = 370 で確かめる。用紙 powerpoint（960×540bp）なので 1 単位 = 1bp。
+% log に「KKTEST PASS/FAIL ...」と「KKTEST SUMMARY pass=… fail=…」を出す。2 回組む（位置は次の回に読む）。
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{geometry/paper=powerpoint, look=ivory}
+\usepackage{zref-savepos}
+\newcommand\pos[1]{\zsavepos{#1-\thepage}}
+
+\title{\pos{title}題}
+\subtitle{副題}
+\author{\pos{author}著者}
+\institute{\pos{inst}会}
+\date{2026-12-17}
+\titlegraphic{\pos{graphic}\rule{100bp}{200bp}}
+
+\makeatletter
+\ExplSyntaxOn
+\fp_const:Nn \c__test_sp_per_bp_fp { 65536 * 72.27 / 72 }
+\int_new:N \g__test_fail_int
+\int_new:N \g__test_pass_int
+\seq_new:N \g__test_checks_seq
+% 用紙の上端からの y（bp）。印がなければ nan
+\cs_new:Npn \__test_y:n #1
+  { \zref@ifrefundefined {#1} { nan } { \fp_eval:n { 540 - \zposy {#1} / \c__test_sp_per_bp_fp } } }
+\cs_new:Npn \__test_x:n #1
+  { \zref@ifrefundefined {#1} { nan } { \fp_eval:n { \zposx {#1} / \c__test_sp_per_bp_fp } } }
+% \same{印}{このページ}{基準のページ}: 同じ印の x・y が基準のページと 0.01bp 以内で同じ
+\NewDocumentCommand \same { m m m }
+  { \seq_gput_right:Nn \g__test_checks_seq { \__test_same:nnn {#1} {#2} {#3} } }
+\cs_new_protected:Npn \__test_same:nnn #1#2#3
+  {
+    \clist_map_inline:nn { x , y }
+      {
+        \tl_set:Ne \l_tmpa_tl { \use:c { __test_##1:n } { #1-#2 } }
+        \tl_set:Ne \l_tmpb_tl { \use:c { __test_##1:n } { #1-#3 } }
+        \bool_lazy_or:nnTF
+          { \str_if_eq_p:Vn \l_tmpa_tl { nan } }
+          { \str_if_eq_p:Vn \l_tmpb_tl { nan } }
+          { \tl_set:Nn \l_tmpc_tl { FAIL } }
+          {
+            \fp_compare:nNnTF { abs ( \l_tmpa_tl - \l_tmpb_tl ) } < { 0.01 }
+              { \tl_set:Nn \l_tmpc_tl { PASS } } { \tl_set:Nn \l_tmpc_tl { FAIL } }
+          }
+        \str_if_eq:VnTF \l_tmpc_tl { PASS } { \int_gincr:N \g__test_pass_int } { \int_gincr:N \g__test_fail_int }
+        \iow_term:e { KKTEST~\l_tmpc_tl \c_space_tl #1~page~#2~##1=\l_tmpa_tl \c_space_tl (page~#3:~\l_tmpb_tl) }
+      }
+  }
+% \at{印}{ページ}{y の期待値}
+\NewDocumentCommand \at { m m m }
+  { \seq_gput_right:Nn \g__test_checks_seq { \__test_at:nnn {#1} {#2} {#3} } }
+\cs_new_protected:Npn \__test_at:nnn #1#2#3
+  {
+    \tl_set:Ne \l_tmpa_tl { \__test_y:n { #1-#2 } }
+    \bool_lazy_and:nnTF
+      { ! \str_if_eq_p:Vn \l_tmpa_tl { nan } }
+      { \fp_compare_p:nNn { abs ( \l_tmpa_tl - (#3) ) } < { 0.01 } }
+      { \int_gincr:N \g__test_pass_int \tl_set:Nn \l_tmpc_tl { PASS } }
+      { \int_gincr:N \g__test_fail_int \tl_set:Nn \l_tmpc_tl { FAIL } }
+    \iow_term:e { KKTEST~\l_tmpc_tl \c_space_tl #1~page~#2~y=\l_tmpa_tl \c_space_tl expected=#3 }
+  }
+\AtEndDocument
+  {
+    \seq_map_inline:Nn \g__test_checks_seq {#1}
+    \iow_term:e { KKTEST~SUMMARY~pass=\int_use:N \g__test_pass_int \c_space_tl fail=\int_use:N \g__test_fail_int }
+  }
+\ExplSyntaxOff
+\makeatother
+
+\begin{document}
+% 1–5 hero（基準は 2 ページ目の [plain,t]）
+\begin{frame}[plain]\titlepage\end{frame}
+\begin{frame}[plain,t]\titlepage\end{frame}
+\begin{frame}[plain,c]\titlepage\end{frame}
+\begin{frame}[plain,b]\titlepage\end{frame}
+\begin{frame}[plain,kkbmiddle]\titlepage\end{frame}
+\same{title}{1}{2}\same{title}{3}{2}\same{title}{4}{2}\same{title}{5}{2}
+\same{author}{1}{2}\same{author}{3}{2}\same{author}{4}{2}\same{author}{5}{2}
+
+% 6–10 talk（基準は 7 ページ目）
+\setbeamertemplate{title page}[talk]
+\begin{frame}[plain]\titlepage\end{frame}
+\begin{frame}[plain,t]\titlepage\end{frame}
+\begin{frame}[plain,c]\titlepage\end{frame}
+\begin{frame}[plain,b]\titlepage\end{frame}
+\begin{frame}[plain,kkbmiddle]\titlepage\end{frame}
+\same{inst}{6}{7}\same{inst}{8}{7}\same{inst}{9}{7}\same{inst}{10}{7}
+\same{title}{6}{7}\same{title}{8}{7}\same{title}{9}{7}\same{title}{10}{7}
+\at{graphic}{6}{370}\at{graphic}{7}{370}\at{graphic}{8}{370}\at{graphic}{9}{370}\at{graphic}{10}{370}
+
+% 11–14 章の扉（挿絵あり。基準は 12 ページ目）、15–16 挿絵なし（基準は 16 ページ目）
+\kkbsectionart[sky]{example-image-a}\section[短い題]{\pos{door}扉の題}
+\begin{frame}[plain]\sectionpage\end{frame}
+\kkbsectionart[sky]{example-image-a}
+\begin{frame}[plain,t]\sectionpage\end{frame}
+\kkbsectionart[sky]{example-image-a}
+\begin{frame}[plain,c]\sectionpage\end{frame}
+\kkbsectionart[sky]{example-image-a}
+\begin{frame}[plain,b]\sectionpage\end{frame}
+\same{door}{11}{12}\same{door}{13}{12}\same{door}{14}{12}
+\kkbsectionart{}
+\begin{frame}[plain]\sectionpage\end{frame}
+\kkbsectionart{}
+\begin{frame}[plain,t]\sectionpage\end{frame}
+\same{door}{15}{16}
+\end{document}

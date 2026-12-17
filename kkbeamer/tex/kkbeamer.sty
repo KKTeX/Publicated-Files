@@ -1,0 +1,171 @@
+%% kkbeamer.sty — カスタム性を最優先にした beamer テーマの入口
+%%
+%% 使い方:
+%%   \documentclass{beamer}
+%%   \usepackage{kkbeamer}
+%%   \kkbeamersetup{ geometry/paper = 16:9, geometry/margin = {left=60, right=60} }
+%%
+%% 設定はすべて \kkbeamersetup の key=value で行う。プリアンブル、本文（以降の
+%% フレームすべて）、フレームオプション kkb={...}（その1枚だけ）の3段階で書ける。
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesExplPackage{kkbeamer}{2026-12-16}{0.1.0}{Customizable beamer theme}
+
+\sys_if_engine_luatex:F
+  {
+    \PackageError{kkbeamer}{kkbeamer~requires~LuaLaTeX}
+      {Compile~with~lualatex.}
+  }
+\@ifclassloaded{beamer}{}
+  {
+    \PackageError{kkbeamer}{kkbeamer~requires~the~beamer~class}
+      {Use~\string\documentclass{beamer}.}
+  }
+
+%% ---------------------------------------------------------------------------
+%% 設定コマンド
+%%
+%% 各モジュールは \keys_define:nn { kkbeamer / <module> } で自分のキーを定義し、
+%% 設定を反映する処理を \kkbeamer_register_update:n で登録する。
+%% \kkbeamersetup は全キーを読み終えてから、登録された反映処理を順に1回ずつ呼ぶ。
+%% （キーごとに反映すると、paper より先に margin を書いた場合などで単位が狂うため）
+%% ---------------------------------------------------------------------------
+\tl_new:N \g__kkbeamer_update_tl
+\cs_new_protected:Npn \kkbeamer_register_update:n #1
+  { \tl_gput_right:Nn \g__kkbeamer_update_tl {#1} }
+
+\NewDocumentCommand \kkbeamersetup { m }
+  {
+    \keys_set:nn { kkbeamer } {#1}
+    \g__kkbeamer_update_tl
+  }
+
+%% ---------------------------------------------------------------------------
+%% フレームオプション kkb={...}: そのフレームの中だけで設定を上書きする
+%%
+%% beamer はフレームのオプションをグループの外で処理する（\begin{frame} のグループは
+%% 本文を集め終えた時点で閉じている）。そのため局所代入では次のフレームへ漏れる。
+%% 各モジュールは設定を保持する変数を \kkbeamer_register_state:N で登録しておき、
+%% kkb={...} を処理する前に値を控え、フレームの最後（beamer がフレームごとに必ず
+%% 呼ぶ \beamer@reseteecodes。最後のページを出力した後に来る）で戻す。
+%% 登録できるのは tl・fp・bool など \cs_set_eq:NN で写せる変数（レジスタは不可）。
+%% ---------------------------------------------------------------------------
+\seq_new:N  \g__kkbeamer_state_seq
+\bool_new:N \g__kkbeamer_frame_saved_bool
+\cs_new_protected:Npn \kkbeamer_register_state:N #1
+  { \seq_gput_right:Nn \g__kkbeamer_state_seq {#1} }
+
+\cs_new_protected:Npn \__kkbeamer_frame_save:
+  {
+    \bool_if:NF \g__kkbeamer_frame_saved_bool
+      {
+        \seq_map_inline:Nn \g__kkbeamer_state_seq
+          { \cs_gset_eq:cN { g__kkbeamer_saved_ \cs_to_str:N ##1 } ##1 }
+        \bool_gset_true:N \g__kkbeamer_frame_saved_bool
+      }
+  }
+\cs_new_protected:Npn \__kkbeamer_frame_restore:
+  {
+    \bool_if:NT \g__kkbeamer_frame_saved_bool
+      {
+        \seq_map_inline:Nn \g__kkbeamer_state_seq
+          { \cs_set_eq:Nc ##1 { g__kkbeamer_saved_ \cs_to_str:N ##1 } }
+        \bool_gset_false:N \g__kkbeamer_frame_saved_bool
+        \g__kkbeamer_update_tl
+      }
+  }
+
+\define@key { beamerframe } { kkb }
+  {
+    \__kkbeamer_frame_save:
+    \kkbeamersetup {#1}
+  }
+\tl_gput_right:Nn \beamer@reseteecodes { \__kkbeamer_frame_restore: }
+
+%% ---------------------------------------------------------------------------
+%% タイトルだけのフレーム \begin{frame}{タイトル}\end{frame} を守る
+%%
+%% beamer はフレームの本文を区切り付きの引数（\beamer@collect@@body #1 \end）で集める。
+%% 本文がちょうど {…} 1つだと TeX がその括弧を外すので、タイトルが本文の文字になる
+%% （素の beamer でも起きる）。luatexja は和文で終わる行の改行を空白にしないため、
+%% タイトルの行が和文で終わると、改行を挟んでも起きる。
+%% 集める前に目印を1つ置いて括弧が外れないようにし、集め終えたら目印を取り除く。
+%% beamer の定義が想定と違う版では何もしない（警告だけ出す）。
+%% ---------------------------------------------------------------------------
+\cs_new:Npn \kkbeamer@bodyguard { }
+\cs_new:Npn \kkbeamer@stripguard \kkbeamer@bodyguard { }
+\cs_new_nopar:Npn \__kkbeamer_frameenv_expected:
+  {
+    \def \beamer@process@envbody
+      {
+        \endgroup
+        \expandafter \expandafter \expandafter \beamer@framecommand
+        \expandafter \beamer@frameoptions \expandafter { \the \beamer@envbody }
+      }
+    \global \beamer@envbody { } \def \beamer@begin@stack { b }
+    \begingroup
+    \let \frame \beamer@collect@@body
+    \def \beamer@process@envbody { \frame }
+    \beamer@process@envbody
+  }
+\msg_new:nnn { kkbeamer } { frameenv-changed }
+  {
+    beamer's~frame~body~collection~is~not~the~expected~one;~
+    the~guard~for~title-only~frames~is~not~installed.
+  }
+\cs_if_eq:NNTF \beamer@frameenv \__kkbeamer_frameenv_expected:
+  {
+    \cs_set_nopar:Npn \beamer@frameenv
+      {
+        \def \beamer@process@envbody
+          {
+            \endgroup
+            \global \beamer@envbody \expandafter \expandafter \expandafter
+              { \expandafter \kkbeamer@stripguard \the \beamer@envbody }
+            \expandafter \expandafter \expandafter \beamer@framecommand
+            \expandafter \beamer@frameoptions \expandafter { \the \beamer@envbody }
+          }
+        \global \beamer@envbody { } \def \beamer@begin@stack { b }
+        \begingroup
+        \let \frame \beamer@collect@@body
+        \def \beamer@process@envbody { \frame }
+        \frame \kkbeamer@bodyguard
+      }
+  }
+  { \msg_warning:nn { kkbeamer } { frameenv-changed } }
+
+%% プリアンブルか本文中かの判定（\@nodocument は \begin{document} で \relax になる）
+\prg_new_conditional:Npnn \kkbeamer_if_preamble: { p , T , F , TF }
+  {
+    \cs_if_eq:NNTF \@nodocument \relax
+      { \prg_return_false: } { \prg_return_true: }
+  }
+
+%% 寸法の値を読む: 単位なしの数は \kkbunit 倍、単位付きはそのまま（各モジュール共通）
+\cs_new_protected:Npn \kkbeamer_to_dim:Nn #1#2
+  {
+    \regex_match:nnTF { \A \s* [+\-]? ( \d+ \.? \d* | \. \d+ ) \s* \Z } {#2}
+      { \dim_set:Nn #1 { \fp_to_dim:n { (#2) * \kkbunit } } }
+      { \dim_set:Nn #1 {#2} }
+  }
+\cs_generate_variant:Nn \kkbeamer_to_dim:Nn { Ne , NV }
+
+%% look=<名前>: 見た目の一揃え（kkbeamer-look-<名前>.sty）を読む。プリアンブル専用
+\msg_new:nnn { kkbeamer } { look-in-body }
+  { look~can~only~be~used~in~the~preamble. }
+\keys_define:nn { kkbeamer }
+  {
+    look .code:n =
+      \kkbeamer_if_preamble:TF
+        { \RequirePackage { kkbeamer-look- #1 } }
+        { \msg_error:nn { kkbeamer } { look-in-body } } ,
+  }
+
+%% ---------------------------------------------------------------------------
+%% モジュール
+%% ---------------------------------------------------------------------------
+\RequirePackage { kkbeamer-geometry }
+\RequirePackage { kkbeamer-font }
+\RequirePackage { kkbeamer-color }
+\RequirePackage { kkbeamer-heading }
+\RequirePackage { kkbeamer-box }
+\RequirePackage { kkbeamer-code }

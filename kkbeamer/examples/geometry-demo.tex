@@ -1,0 +1,73 @@
+% geometry の見本。guides=true で、余白（赤）・帯（青）・タイトル下アキ（緑）を重ねて描く。
+\documentclass{beamer}
+\usepackage{kkbeamer}
+
+\kkbeamersetup{
+  geometry = {
+    paper     = 16:9,
+    margin    = {left=56, right=56},
+    head      = 40,
+    foot      = 32,
+    title-gap = 24,
+    valign    = top,
+    guides,
+  },
+}
+% 装飾（headline・footline・frametitle など）は geometry の担当外。ここでは beamer 既定のまま。
+\setbeamertemplate{navigation symbols}{}
+
+\begin{document}
+
+\begin{frame}[fragile]{文書全体の設定}
+  \begin{itemize}
+    \item 用紙 16:9（160×90mm）、1単位 = 用紙幅 / 960
+    \item 左右の余白 56、上の帯 40、下の帯 32、タイトル下 24（単位）
+    \item 赤 = 左右の余白、青 = 上下の帯、緑 = タイトル下のアキ
+  \end{itemize}
+  \vspace{24\kkbunit}
+  \rule{\linewidth}{2\kkbunit}\par
+  本文中でも \verb|\kkbunit| で同じ単位を使える（上の線の太さは 2 単位）。
+\end{frame}
+
+\begin{frame}[fragile, kkb={geometry={margin=160, title-gap=48}}]{この1枚だけ余白を広げる}
+  \verb|\begin{frame}[kkb={geometry={|\\
+  \verb|    margin=160, title-gap=48}}]|
+
+  \medskip
+  フレームオプション \verb|kkb={...}| の設定はこのフレームの中だけに効き、
+  次のフレームでは元の値に戻る。
+\end{frame}
+
+\begin{frame}{次のフレームは元どおり}
+  左右 56、タイトル下 24 に戻っている。
+\end{frame}
+
+% 本文中の \kkbeamersetup は以降のフレームすべてに効く（章ごとの切り替えなど）
+\kkbeamersetup{geometry = {head = 96, margin = {left=200, right=56}}}
+
+\begin{frame}[fragile]{ここから上の帯を 96、左余白を 200 に}
+  本文中に次のように書くと、以降のフレームがすべてこの寸法になる。
+
+  \verb|\kkbeamersetup{geometry={head=96,|\\
+  \verb|  margin={left=200, right=56}}}|
+\end{frame}
+
+\begin{frame}[fragile, kkb={geometry/valign=center}]{縦位置：中央}
+  \verb|kkb={geometry/valign=center}|
+
+  beamer の c と同じく、空きを上 1 : 下 1.5 で配る（少し上寄りの視覚的な中央）。
+\end{frame}
+
+\begin{frame}[fragile, kkb={geometry/valign=bottom}]{縦位置：下揃え}
+  \verb|kkb={geometry/valign=bottom}|
+
+  本文の下端が、下の帯の上端に揃う。
+\end{frame}
+
+\kkbeamersetup{geometry = {head = 40, margin = 56}}
+
+\begin{frame}
+  タイトルのないフレームでは、本文は上の帯（head）の直下から始まる。
+\end{frame}
+
+\end{document}

@@ -1,0 +1,210 @@
+% kkbeamer-geometry の寸法を、組んだ PDF 上の実座標（zref-savepos）で検査する。
+% 用紙 powerpoint（960×540bp）、design-width 960 なので 1 単位 = 1bp。
+% 各項目を log に「KKTEST PASS/FAIL ...」として出す（tools/test-geometry.sh が集計）。
+%
+% geometry はテンプレート（装飾）に触らないので、ここでは装飾側の代わりに
+% headline / footline / frametitle / background canvas テンプレートを自分で書き、
+% その中に位置の印を置く。
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\usepackage{zref-savepos}
+\kkbeamersetup{
+  geometry = {
+    paper = powerpoint,
+    margin = {left=60, right=40},
+    head = 50, foot = 30, title-gap = 20,
+  },
+}
+\newcommand\pos[1]{\zsavepos{#1-\theframenumber}}
+
+% 装飾の代役。帯の中では \vfill で下端まで届く。
+\setbeamertemplate{headline}{%
+  \nointerlineskip\hbox{\pos{head-top}}\vfill
+  \nointerlineskip\hbox{\pos{head-bot}}}
+\setbeamertemplate{footline}{%
+  \nointerlineskip\hbox{\pos{foot-top}}\vfill
+  \nointerlineskip\hbox{\pos{foot-bot}}}
+% 背景キャンバス（beamer は headline の箱の上端に合わせて置く）
+\setbeamertemplate{background canvas}{%
+  \vbox to \paperheight{\hbox{\pos{canvas-top}}\vfil}}
+% 高さ 20bp のタイトル箱。上端と下端に印。
+\setbeamertemplate{frametitle}{%
+  \hbox{\pos{title-top}}\nointerlineskip
+  \hbox{\vrule width 10bp height 20bp depth 0pt}\nointerlineskip
+  \hbox{\pos{title-bot}}}
+
+\newcommand\bodytop{\nointerlineskip\hbox{\pos{body-top}}\nointerlineskip}
+\newcommand\bodybot{\par\nointerlineskip\hbox{\pos{body-bot}}}
+\newcommand\fullline{\noindent\pos{line-left}\hfill\pos{line-right}\par}
+% 本文の高さいっぱいの柱（上端と下端に印）と、本文の幅いっぱいの行
+\newcommand\bodyfill{\nointerlineskip\hbox{\pos{fill-top}}\nointerlineskip
+  \hbox{\vrule width 1bp height \kkbbodyheight depth 0pt}\nointerlineskip\hbox{\pos{fill-bot}}}
+\newcommand\fixfill[1]{\nointerlineskip\hbox{\pos{fill-top}}\nointerlineskip
+  \hbox{\vrule width 1bp height #1bp depth 0pt}\nointerlineskip\hbox{\pos{fill-bot}}}
+\newcommand\bodywidthline{\noindent\pos{bw-left}\hbox to \kkbbodywidth{}\pos{bw-right}\par}
+
+\makeatletter
+\ExplSyntaxOn
+\fp_const:Nn \c__test_sp_per_bp_fp { 65536 * 72.27 / 72 }
+\seq_new:N \g__test_checks_seq
+\int_new:N \g__test_fail_int
+\int_new:N \g__test_pass_int
+% \expect{印}{x|y}{期待値（bp。y は用紙上端から）}
+\NewDocumentCommand \expect { m m m }
+  {
+    \seq_gput_right:Nx \g__test_checks_seq
+      { { #1-\theframenumber } { #2 } { \fp_eval:n {#3} } }
+  }
+\cs_new_protected:Npn \__test_check:nnn #1#2#3
+  {
+    \zref@ifrefundefined {#1}
+      {
+        \int_gincr:N \g__test_fail_int
+        \iow_term:n { KKTEST~FAIL~#1~#2~expected=#3~measured=undefined }
+      }
+      {
+        \fp_set:Nn \l_tmpa_fp
+          {
+            \str_if_eq:nnTF {#2} { x }
+              { \zposx {#1} / \c__test_sp_per_bp_fp }
+              { 540 - \zposy {#1} / \c__test_sp_per_bp_fp }
+          }
+        \fp_compare:nNnTF { abs ( \l_tmpa_fp - (#3) ) } < { 0.01 }
+          {
+            \int_gincr:N \g__test_pass_int
+            \iow_term:x { KKTEST~PASS~#1~#2~expected=#3~measured=\fp_eval:n { round(\l_tmpa_fp,3) } }
+          }
+          {
+            \int_gincr:N \g__test_fail_int
+            \iow_term:x { KKTEST~FAIL~#1~#2~expected=#3~measured=\fp_eval:n { round(\l_tmpa_fp,3) } }
+          }
+      }
+  }
+\AtEndDocument
+  {
+    \seq_map_inline:Nn \g__test_checks_seq { \__test_check:nnn #1 }
+    \iow_term:x
+      { KKTEST~SUMMARY~pass=\int_use:N \g__test_pass_int \c_space_tl fail=\int_use:N \g__test_fail_int }
+  }
+\ExplSyntaxOff
+\makeatother
+
+\begin{document}
+
+% 1. 文書全体の設定どおりか
+\begin{frame}{Frame 1}
+  \bodytop
+  \fullline
+  \expect{canvas-top}{y}{0}          \expect{canvas-top}{x}{0}
+  \expect{head-top}{y}{0}            \expect{head-bot}{y}{50}
+  \expect{foot-top}{y}{510}          \expect{foot-bot}{y}{540}
+  \expect{title-top}{x}{60}
+  \expect{title-top}{y}{50}          \expect{title-bot}{y}{70}
+  \expect{body-top}{y}{90}
+  \expect{line-left}{x}{60}          \expect{line-right}{x}{920}
+\end{frame}
+
+% 2. フレームオプションでこの1枚だけ上書き
+\begin{frame}[kkb={geometry={margin/left=200, head=100, title-gap=0}}]{Frame 2}
+  \bodytop
+  \fullline
+  \expect{canvas-top}{y}{0}
+  \expect{head-bot}{y}{100}
+  \expect{title-top}{x}{200}         \expect{title-top}{y}{100}
+  \expect{body-top}{y}{120}
+  \expect{line-left}{x}{200}         \expect{line-right}{x}{920}
+\end{frame}
+
+% 3. 次のフレームでは元に戻っている
+\begin{frame}{Frame 3}
+  \bodytop
+  \fullline
+  \expect{head-bot}{y}{50}
+  \expect{title-top}{x}{60}          \expect{title-top}{y}{50}
+  \expect{body-top}{y}{90}
+  \expect{line-left}{x}{60}          \expect{line-right}{x}{920}
+\end{frame}
+
+% 4–5. 本文中の設定は以降のフレームすべてに効く（実寸での指定も混ぜる）
+\kkbeamersetup{geometry/margin=120, geometry/foot=10mm}
+\begin{frame}{Frame 4}
+  \fullline
+  \expect{title-top}{x}{120}
+  \expect{line-left}{x}{120}         \expect{line-right}{x}{840}
+  \expect{foot-top}{y}{540 - 10/25.4*72}
+  \expect{foot-bot}{y}{540}
+\end{frame}
+
+\begin{frame}{Frame 5}
+  \fullline
+  \expect{line-left}{x}{120}         \expect{line-right}{x}{840}
+\end{frame}
+
+% 6. 下揃え：本文の下端が本文領域の下端（用紙下端から foot）に来る
+\begin{frame}[kkb={geometry/valign=bottom}]{Frame 6}
+  \fullline
+  \bodybot
+  \expect{body-bot}{y}{540 - 10/25.4*72}
+  \expect{title-top}{y}{50}
+\end{frame}
+
+% 7. タイトルなし：本文は head の直下から
+\begin{frame}
+  \bodytop
+  \fullline
+  \expect{body-top}{y}{50}
+\end{frame}
+
+% 8. plain：帯を使わず、本文は用紙の上端から
+\begin{frame}[plain]
+  \bodytop
+  \fullline
+  \expect{body-top}{y}{0}
+  \expect{canvas-top}{y}{0}
+\end{frame}
+
+% 9. \kkbbodyheight は見出しの下端 + title-gap から本文領域の下端まで（4–5 の設定のまま: 余白 120、foot 10mm）
+\begin{frame}{Frame 9}
+  \bodyfill
+  \expect{fill-top}{y}{90}          \expect{fill-bot}{y}{540 - 10/25.4*72}
+\end{frame}
+
+% 10. 本文の中の \frametitle でも測り直す。フレームオプションの title-gap に追随する
+\begin{frame}[kkb={geometry={title-gap=40}}]
+  \frametitle{Frame 10}
+  \bodyfill
+  \expect{fill-top}{y}{110}         \expect{fill-bot}{y}{540 - 10/25.4*72}
+\end{frame}
+
+% 11. 見出しのないフレームは head の下から、plain は用紙の高さ
+\begin{frame}
+  \bodyfill
+  \expect{fill-top}{y}{50}          \expect{fill-bot}{y}{540 - 10/25.4*72}
+\end{frame}
+\begin{frame}[plain]
+  \bodyfill
+  \expect{fill-top}{y}{0}           \expect{fill-bot}{y}{540}
+\end{frame}
+
+% 13. \kkbbodywidth は段組の中でも本文の幅（余白 120 → 720）
+\begin{frame}{Frame 13}
+  \begin{columns}[t, onlytextwidth]
+    \begin{column}{.4\textwidth}\bodywidthline\end{column}
+    \begin{column}{.6\textwidth}x\end{column}
+  \end{columns}
+  \expect{bw-left}{x}{120}          \expect{bw-right}{x}{840}
+\end{frame}
+
+% 14. middle（title-gap 20 < foot 28.3）の \kkbbodyheight は、上下の空きを釣り合わせたまま
+%     帯に入らない高さ。見出しの下端（70）からも用紙の下端からも foot だけあく
+\begin{frame}[kkb={geometry/valign=middle}]{Frame 14}
+  \bodyfill
+  \expect{fill-top}{y}{70 + 10/25.4*72}   \expect{fill-bot}{y}{540 - 10/25.4*72}
+\end{frame}
+
+% 15. middle の短い本文は、見出しの下端（70）からの空きと用紙の下端までの空きが等しい
+\begin{frame}[kkb={geometry/valign=middle}]{Frame 15}
+  \fixfill{100}
+  \expect{fill-top}{y}{(70 + 540 - 100) / 2}   \expect{fill-bot}{y}{(70 + 540 + 100) / 2}
+\end{frame}
+\end{document}

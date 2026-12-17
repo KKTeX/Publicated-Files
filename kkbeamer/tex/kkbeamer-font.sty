@@ -1,0 +1,873 @@
+%% kkbeamer-font.sty — 書体・数式フォント・文字サイズ
+%%
+%% ■ キー（\kkbeamersetup{ font = { ... } } または font/<key> = ...）
+%%
+%%   書体（プリアンブル専用。\kkbeamersetup を書いたその場で fontspec に渡す）
+%%   preset       source（既定。TeX Live 同梱の Source 系 + 原ノ味）/ texconf2026 / none
+%%                serif・sans・mono・text・数式を入れ替える。family で足した役割は残る
+%%   serif        {latin=<欧文>, latin-options={…}, ja=<和文>, ja-options={…},
+%%                 weights={<ウェイト>={latin=…, ja=…}, …},
+%%                 command=<\命令>, text-command=<\命令>}
+%%   sans         同上。beamer の本文（\sffamily）
+%%   mono         同上。\ttfamily
+%%   family       {<名>={…}, …}。任意の名前の役割を作る。\kkbfamily{<名>} で切り替える
+%%   text         本文の書体: sans / serif
+%%   math         unicode-math の数式フォント。none で beamer 既定の数式のまま
+%%   math-options unicode-math の \setmathfont に渡すオプション
+%%   ja-scale     和文の大きさ（欧文に対する倍率。既定 1 = 同じ大きさ）
+%%
+%%   文字サイズ（本文中や kkb={...} でも変えられる）
+%%   size         \normalsize の文字サイズ（既定 22 単位）
+%%   scale        \large 以上の段の倍率（\large = size×scale、\Large = size×scale² …）
+%%   sizes/<名>   各サイズを個別に固定（tiny / scriptsize / footnotesize / small /
+%%                large / Large / LARGE / huge / Huge）。auto で自動に戻す
+%%   leading      \normalsize 以下の行送り倍率（既定 1.5）
+%%   leading-large \large 以上の行送り倍率（既定 1.25）
+%%
+%% ■ 命令
+%%   \kkbfamily{<役割>}                    役割（serif / sans / mono / 足した名前）に切り替える
+%%   \kkbNewFontFamily{\命令}{<中身>}       欧文と和文を組にした切り替え命令を作る（中身は役割と同じ）
+%%   \kkbRenewFontFamily{\命令}{<中身>}     既存の命令（\gtfamily、\itshape など）を作り直す
+%%   \kkbweight{<ウェイト>}                 weights で足したウェイトに切り替える
+%%   \kkbaddfontfeatures{latin={…}, ja={…}} 今の書体に OpenType の機能を足す（局所）
+%%   \kkbfontsize{<値>}[<行送り倍率>]       任意の大きさ。\kkbfontsize{<値>/<行送り倍率>} とも書ける
+%%                                        （TikZ・tblr のオプションの中のように ] を書けない場所で）
+%%   TikZ のキー kkb font size=<値>/<行送り倍率>  font の後ろに \kkbfontsize を足す
+%%
+%% fontspec / luatexja-fontspec の命令（\newfontfamily、\setmainfont、\newjfontfamily …）は
+%% そのまま使える。kkbeamer は書いた順に適用するので、後に書いたものが勝つ。
+%% 欧文・和文の指定はフォント名でもファイル名でもよい。欧文と和文の片方だけでもよい。
+%% 寸法の値は geometry と同じく、単位なしなら単位（用紙幅に比例）、単位付きなら実寸。
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesExplPackage{kkbeamer-font}{2026-12-16}{0.2.0}
+  {kkbeamer: typefaces, math font and font sizes}
+
+\@ifpackageloaded { luatexja-fontspec }
+  {
+    \bool_if:NF \l__ltj_fontspec_match_bool
+      {
+        \msg_new:nnn { kkbeamer } { ltj-no-match }
+          { luatexja-fontspec~was~loaded~without~'match';~Japanese~text~will~not~
+            follow~\string\sffamily~/~\string\ttfamily. }
+        \msg_warning:nn { kkbeamer } { ltj-no-match }
+      }
+  }
+  {
+    %% no-math: 数式フォントは fontspec に触らせず、math キー（unicode-math）で決める
+    \PassOptionsToPackage { no-math } { fontspec }
+    \RequirePackage [ match ] { luatexja-fontspec }
+  }
+
+%% ---------------------------------------------------------------------------
+%% 変数
+%% ---------------------------------------------------------------------------
+%% 役割: 名前の並び（定義順）と、<名>/latin・latin-options・ja・ja-options・weights
+\seq_new:N  \g__kkbeamer_font_roles_seq
+\prop_new:N \g__kkbeamer_font_role_prop
+\tl_new:N   \l__kkbeamer_font_role_tl
+\seq_new:N  \l__kkbeamer_font_given_seq        % 今の役割の指定で書かれた項目
+\seq_new:N  \g__kkbeamer_font_dirty_seq        % まだ fontspec に渡していない役割
+\prop_new:N \g__kkbeamer_font_owner_prop       % 命令名 → それを作った役割
+\tl_new:N   \l__kkbeamer_font_opts_tl          % 組み立て中の fontspec オプション
+\tl_new:N   \l__kkbeamer_font_tmp_tl
+
+\tl_new:N \l__kkbeamer_font_text_tl
+\tl_new:N \l__kkbeamer_font_ja_scale_tl
+%% 数式: 明示の指定（その場で適用）と、プリセットの既定（\begin{document} で、
+%% それまでに誰も数式フォントを決めていなければ適用）
+\tl_new:N   \l__kkbeamer_font_math_tl
+\tl_new:N   \l__kkbeamer_font_math_options_tl
+\tl_new:N   \l__kkbeamer_font_default_math_tl
+\bool_new:N \l__kkbeamer_font_math_dirty_bool
+\bool_new:N \l__kkbeamer_font_math_none_bool
+\bool_new:N \l__kkbeamer_font_text_dirty_bool
+
+%% ウェイトの指定（weights の各項目）
+\tl_new:N \l__kkbeamer_font_w_latin_tl
+\tl_new:N \l__kkbeamer_font_w_latin_options_tl
+\tl_new:N \l__kkbeamer_font_w_ja_tl
+\tl_new:N \l__kkbeamer_font_w_ja_options_tl
+
+%% 文字サイズ
+\clist_const:Nn \c__kkbeamer_font_sizes_clist
+  { tiny , scriptsize , footnotesize , small , normalsize , large , Large , LARGE , huge , Huge }
+\tl_new:N \l__kkbeamer_font_size_tl
+\tl_new:N \l__kkbeamer_font_scale_tl
+\tl_new:N \l__kkbeamer_font_leading_tl
+\tl_new:N \l__kkbeamer_font_leading_large_tl
+\clist_map_inline:Nn \c__kkbeamer_font_sizes_clist
+  {
+    \tl_new:c  { l__kkbeamer_font_fixed_#1_tl }   % 空なら自動
+    \dim_new:c { l_kkbeamer_font_#1_dim }          % 計算済みの文字サイズ
+    \dim_new:c { l_kkbeamer_font_#1_bs_dim }       % 計算済みの行送り
+  }
+\dim_new:N \l__kkbeamer_font_tmp_dim
+
+%% kkbeamer が書体を入れる前の既定のファミリー名（preset=none で戻す）
+\clist_const:Nn \c__kkbeamer_font_defaults_clist
+  { rmdefault , sfdefault , ttdefault , mcdefault , gtdefault , jttdefault }
+\clist_map_inline:Nn \c__kkbeamer_font_defaults_clist
+  { \cs_new_eq:cc { __kkbeamer_font_orig_#1: } {#1} }
+
+%% ---------------------------------------------------------------------------
+%% メッセージ
+%% ---------------------------------------------------------------------------
+\msg_new:nnn { kkbeamer } { font-in-body }
+  { font/#1~can~only~be~set~in~the~preamble~(ignored). }
+\msg_new:nnn { kkbeamer } { unknown-role }
+  { Unknown~font~role~'#1'.~Define~it~with~font/family={#1={...}}~in~the~preamble. }
+\msg_new:nnn { kkbeamer } { unknown-font-key }
+  { Unknown~key~'font/#1'. }
+\msg_new:nnn { kkbeamer } { unknown-size }
+  { Unknown~size~name~'#1'~in~font/sizes. }
+\msg_new:nnn { kkbeamer } { command-defined }
+  { Command~#1~is~already~defined.~Use~\string\kkbRenewFontFamily\space to~replace~it. }
+\msg_new:nnn { kkbeamer } { command-undefined }
+  { Command~#1~is~not~defined.~Use~\string\kkbNewFontFamily\space to~create~it. }
+\msg_new:nnn { kkbeamer } { reserved-role }
+  { \iow_char:N\\#1~would~use~the~role~name~'#1',~which~is~reserved~for~font/#1. }
+\msg_new:nnn { kkbeamer } { weight-without-fonts }
+  { Weight~'#1'~in~'weights'~needs~fonts,~e.g.~#1={latin=...,~ja=...}. }
+\msg_new:nnn { kkbeamer } { family-in-body }
+  { \string\kkbNewFontFamily/\string\kkbRenewFontFamily\space for~#1~can~only~be~used~in~the~preamble. }
+\msg_new:nnn { kkbeamer } { math-loaded }
+  { font/math=none:~unicode-math~is~already~loaded~and~cannot~be~unloaded. }
+
+%% ---------------------------------------------------------------------------
+%% キー
+%% ---------------------------------------------------------------------------
+\keys_define:nn { kkbeamer }
+  { font .code:n = \keys_set:nn { kkbeamer / font } {#1} }
+
+%% 役割の中身
+\keys_define:nn { kkbeamer / font / role }
+  {
+    latin         .code:n = \__kkbeamer_font_role_put:nn { latin } {#1} ,
+    latin-options .code:n = \__kkbeamer_font_role_put:nn { latin-options } {#1} ,
+    ja            .code:n = \__kkbeamer_font_role_put:nn { ja } {#1} ,
+    ja-options    .code:n = \__kkbeamer_font_role_put:nn { ja-options } {#1} ,
+    weights       .code:n = \__kkbeamer_font_role_put:nn { weights } {#1} ,
+    command       .code:n =
+      \__kkbeamer_font_define_command:VNnn \l__kkbeamer_font_role_tl #1 { own } { switch } ,
+    text-command  .code:n =
+      \__kkbeamer_font_define_command:VNnn \l__kkbeamer_font_role_tl #1 { own } { text } ,
+  }
+\cs_new_protected:Npn \__kkbeamer_font_role_put:nn #1#2
+  {
+    \seq_put_right:Nn \l__kkbeamer_font_given_seq {#1}
+    \prop_gput:Nen \g__kkbeamer_font_role_prop
+      { \l__kkbeamer_font_role_tl / #1 } {#2}
+  }
+\cs_generate_variant:Nn \prop_gput:Nnn { Nen }
+
+%% 役割を書く。既にある役割なら、書いた項目だけを置き換える（ja だけ変える、など）。
+%% ただしフォント名だけを変えたときは、前のフォント用のオプションは捨てる
+%% （プリセットの UprightFont=*-Regular などが別のフォントに付くと名前が壊れるため）。
+\cs_new_protected:Npn \__kkbeamer_font_role:nn #1#2
+  {
+    \kkbeamer_if_preamble:TF
+      {
+        \seq_if_in:NnF \g__kkbeamer_font_roles_seq {#1}
+          { \seq_gput_right:Nn \g__kkbeamer_font_roles_seq {#1} }
+        \__kkbeamer_font_mark_dirty:n {#1}
+        \tl_set:Nn \l__kkbeamer_font_role_tl {#1}
+        \seq_clear:N \l__kkbeamer_font_given_seq
+        \keys_set:nn { kkbeamer / font / role } {#2}
+        \clist_map_inline:nn { latin , ja }
+          {
+            \seq_if_in:NnT \l__kkbeamer_font_given_seq {##1}
+              {
+                \seq_if_in:NnF \l__kkbeamer_font_given_seq { ##1-options }
+                  { \prop_gremove:Nn \g__kkbeamer_font_role_prop { #1 / ##1-options } }
+              }
+          }
+      }
+      { \msg_error:nnn { kkbeamer } { font-in-body } {#1} }
+  }
+\cs_generate_variant:Nn \__kkbeamer_font_role:nn { e }
+\cs_new_protected:Npn \__kkbeamer_font_mark_dirty:n #1
+  {
+    \seq_if_in:NnF \g__kkbeamer_font_dirty_seq {#1}
+      { \seq_gput_right:Nn \g__kkbeamer_font_dirty_seq {#1} }
+  }
+
+\cs_new_protected:Npn \__kkbeamer_font_preamble_only:nn #1#2
+  {
+    \kkbeamer_if_preamble:TF {#2}
+      { \msg_error:nnn { kkbeamer } { font-in-body } {#1} }
+  }
+
+\keys_define:nn { kkbeamer / font }
+  {
+    serif  .code:n = \__kkbeamer_font_role:nn { serif } {#1} ,
+    sans   .code:n = \__kkbeamer_font_role:nn { sans } {#1} ,
+    mono   .code:n = \__kkbeamer_font_role:nn { mono } {#1} ,
+    family .code:n =
+      \keyval_parse:nnn
+        { \msg_error:nnn { kkbeamer } { unknown-role } }
+        { \__kkbeamer_font_role:nn } {#1} ,
+    %% family/<名> = {...} の形も受け付ける
+    unknown .code:n =
+      \str_if_eq:eeTF { \str_range:Nnn \l_keys_key_str { 1 } { 7 } } { family/ }
+        {
+          \__kkbeamer_font_role:en
+            { \str_range:Nnn \l_keys_key_str { 8 } { -1 } } {#1}
+        }
+        { \msg_error:nne { kkbeamer } { unknown-font-key } { \l_keys_key_str } } ,
+    text .choices:nn = { sans , serif }
+      {
+        \__kkbeamer_font_preamble_only:nn { text }
+          {
+            \tl_set_eq:NN \l__kkbeamer_font_text_tl \l_keys_choice_tl
+            \bool_set_true:N \l__kkbeamer_font_text_dirty_bool
+          }
+      } ,
+    math .code:n =
+      \__kkbeamer_font_preamble_only:nn { math }
+        {
+          \tl_set:Nn \l__kkbeamer_font_math_tl {#1}
+          \bool_set_true:N \l__kkbeamer_font_math_dirty_bool
+        } ,
+    math-options .code:n =
+      \__kkbeamer_font_preamble_only:nn { math-options }
+        {
+          \tl_set:Nn \l__kkbeamer_font_math_options_tl {#1}
+          \tl_if_empty:NF \l__kkbeamer_font_math_tl
+            { \bool_set_true:N \l__kkbeamer_font_math_dirty_bool }
+        } ,
+    %% 和文の大きさが変わったら、和文を持つ役割をすべて入れ直す
+    ja-scale .code:n =
+      \__kkbeamer_font_preamble_only:nn { ja-scale }
+        {
+          \tl_set:Nn \l__kkbeamer_font_ja_scale_tl {#1}
+          \seq_map_inline:Nn \g__kkbeamer_font_roles_seq
+            {
+              \prop_if_in:NnT \g__kkbeamer_font_role_prop { ##1 / ja }
+                { \__kkbeamer_font_mark_dirty:n {##1} }
+            }
+        } ,
+    preset .choices:nn = { source , texconf2026 , none }
+      {
+        \__kkbeamer_font_preamble_only:nn { preset }
+          {
+            \__kkbeamer_font_reset:
+            \use:c { __kkbeamer_font_preset_ \l_keys_choice_tl : }
+          }
+      } ,
+    size          .tl_set:N = \l__kkbeamer_font_size_tl ,
+    scale         .tl_set:N = \l__kkbeamer_font_scale_tl ,
+    leading       .tl_set:N = \l__kkbeamer_font_leading_tl ,
+    leading-large .tl_set:N = \l__kkbeamer_font_leading_large_tl ,
+    sizes .code:n = \keys_set:nn { kkbeamer / font / sizes } {#1} ,
+  }
+
+\keys_define:nn { kkbeamer / font / sizes }
+  {
+    unknown .code:n =
+      %% \l_keys_key_str は文字列（catcode 12）なので、clist との比較でなく制御綴の有無で判定する
+      \cs_if_exist:cTF { l__kkbeamer_font_fixed_ \l_keys_key_str _tl }
+        {
+          \str_if_eq:nnTF {#1} { auto }
+            { \tl_clear:c { l__kkbeamer_font_fixed_ \l_keys_key_str _tl } }
+            { \tl_set:cn  { l__kkbeamer_font_fixed_ \l_keys_key_str _tl } {#1} }
+        }
+        { \msg_error:nne { kkbeamer } { unknown-size } { \l_keys_key_str } } ,
+  }
+
+\keys_define:nn { kkbeamer / font / weight }
+  {
+    latin         .tl_set:N = \l__kkbeamer_font_w_latin_tl ,
+    latin-options .tl_set:N = \l__kkbeamer_font_w_latin_options_tl ,
+    ja            .tl_set:N = \l__kkbeamer_font_w_ja_tl ,
+    ja-options    .tl_set:N = \l__kkbeamer_font_w_ja_options_tl ,
+  }
+
+%% フレームオプション kkb={...} で上書きしたときにフレーム終了で戻す変数
+\clist_map_inline:nn
+  {
+    \l__kkbeamer_font_size_tl , \l__kkbeamer_font_scale_tl ,
+    \l__kkbeamer_font_leading_tl , \l__kkbeamer_font_leading_large_tl
+  }
+  { \kkbeamer_register_state:N #1 }
+\clist_map_inline:Nn \c__kkbeamer_font_sizes_clist
+  { \exp_args:Nc \kkbeamer_register_state:N { l__kkbeamer_font_fixed_#1_tl } }
+
+%% ---------------------------------------------------------------------------
+%% プリセット
+%% ---------------------------------------------------------------------------
+%% serif / sans / mono・本文の書体・既定の数式を、kkbeamer が書体を入れる前の状態に戻す。
+%% family で足した役割（\kkbNewFontFamily を含む）は残す。
+\cs_new_protected:Npn \__kkbeamer_font_reset:
+  {
+    \clist_map_inline:nn { serif , sans , mono }
+      {
+        \seq_gremove_all:Nn \g__kkbeamer_font_roles_seq {##1}
+        \seq_gremove_all:Nn \g__kkbeamer_font_dirty_seq {##1}
+        \clist_map_inline:nn { latin , latin-options , ja , ja-options , weights }
+          { \prop_gremove:Nn \g__kkbeamer_font_role_prop { ##1 / ####1 } }
+      }
+    \clist_map_inline:Nn \c__kkbeamer_font_defaults_clist
+      { \cs_set_eq:cc {##1} { __kkbeamer_font_orig_##1: } }
+    \tl_set:Nn \l__kkbeamer_font_text_tl { sans }
+    \bool_set_true:N \l__kkbeamer_font_text_dirty_bool
+    \tl_clear:N \l__kkbeamer_font_default_math_tl
+  }
+
+%% プリセットの TeX Live 同梱フォントはファイル名で指定する。フォント名で引くと、
+%% 利用者が別に入れた同名フォント（ウェイトの一部だけ、など）に解決されることがあるため。
+\tl_const:Nn \c__kkbeamer_font_otf_four_tl
+  { Extension = .otf , UprightFont = *-Regular , BoldFont = *-Bold ,
+    ItalicFont = *-RegularIt , BoldItalicFont = *-BoldIt }
+\tl_const:Nn \c__kkbeamer_font_otf_two_tl
+  { Extension = .otf , UprightFont = *-Regular , BoldFont = *-Bold }
+
+%% source: TeX Live だけで揃う。Source Serif 4 / Source Sans 3 / Source Code Pro と、
+%% 同じ Source Han 系の原ノ味明朝・ゴシック。数式は Latin Modern Math。
+\tl_const:Ne \c__kkbeamer_font_preset_source_tl
+  {
+    serif = { latin = SourceSerif4 ,   latin-options = { \c__kkbeamer_font_otf_four_tl } ,
+              ja = HaranoAjiMincho ,   ja-options = { \c__kkbeamer_font_otf_two_tl } } ,
+    sans  = { latin = SourceSans3 ,    latin-options = { \c__kkbeamer_font_otf_four_tl } ,
+              ja = HaranoAjiGothic ,   ja-options = { \c__kkbeamer_font_otf_two_tl } } ,
+    mono  = { latin = SourceCodePro ,  latin-options = { \c__kkbeamer_font_otf_four_tl } ,
+              ja = HaranoAjiGothic ,   ja-options = { \c__kkbeamer_font_otf_two_tl } } ,
+    text  = sans ,
+  }
+\cs_new_protected:cpn { __kkbeamer_font_preset_source: }
+  {
+    \keys_set:nV { kkbeamer / font } \c__kkbeamer_font_preset_source_tl
+    \tl_set:Nn \l__kkbeamer_font_default_math_tl { latinmodern-math.otf }
+  }
+
+%% texconf2026: TeXConf 2026 の発表スライドの書体（作例）。
+%% Instrument Sans / Noto Sans JP / JetBrains Mono は TeX Live に無いので別途インストールが要る。
+%% 見出し用に display（Source Serif 4 + Noto Sans JP Light）を作る。
+\tl_const:Ne \c__kkbeamer_font_preset_texconf_tl
+  {
+    serif   = { latin = SourceSerif4 ,   latin-options = { \c__kkbeamer_font_otf_four_tl } ,
+                ja = HaranoAjiMincho ,   ja-options = { \c__kkbeamer_font_otf_two_tl } } ,
+    sans    = { latin = Instrument~Sans ,
+                ja = Noto~Sans~JP ,
+                ja-options = { BoldFont = Noto~Sans~JP~Bold } } ,
+    mono    = { latin = JetBrains~Mono ,
+                ja = Noto~Sans~JP ,
+                ja-options = { BoldFont = Noto~Sans~JP~Bold } } ,
+    family  = { display = { latin = SourceSerif4 ,
+                            latin-options = { \c__kkbeamer_font_otf_four_tl } ,
+                            ja = Noto~Sans~JP~Light ,
+                            ja-options = { BoldFont = Noto~Sans~JP~Medium } } } ,
+    text    = sans ,
+  }
+\cs_new_protected:cpn { __kkbeamer_font_preset_texconf2026: }
+  {
+    \keys_set:nV { kkbeamer / font } \c__kkbeamer_font_preset_texconf_tl
+    \tl_set:Nn \l__kkbeamer_font_default_math_tl { latinmodern-math.otf }
+  }
+\cs_new_protected:cpn { __kkbeamer_font_preset_none: } { }
+
+%% ---------------------------------------------------------------------------
+%% fontspec への適用
+%% ---------------------------------------------------------------------------
+%% ウェイト名 → NFSS のシリーズ名。表にない名前（w3 など）はそのままシリーズ名にする。
+\cs_new:Npn \__kkbeamer_font_series:n #1
+  {
+    \str_case:nnF {#1}
+      {
+        { thin }       { ul }
+        { ultralight } { ul }
+        { extralight } { el }
+        { light }      { l }
+        { semilight }  { sl }
+        { regular }    { m }
+        { medium }     { mb }
+        { semibold }   { sb }
+        { bold }       { b }
+        { extrabold }  { eb }
+        { black }      { ub }
+        { heavy }      { ub }
+      }
+      {#1}
+  }
+
+%% 役割 #1 の言語 #2（latin|ja）の fontspec オプションを \l__kkbeamer_font_opts_tl に組み立てる。
+%% <言語>-options に、weights の各ウェイトを FontFace={<シリーズ>}{n}{Font=…} として足す。
+\cs_new_protected:Npn \__kkbeamer_font_build_options:nn #1#2
+  {
+    \tl_set:Ne \l__kkbeamer_font_opts_tl
+      { \prop_item:Nn \g__kkbeamer_font_role_prop { #1 / #2-options } }
+    \prop_get:NnNT \g__kkbeamer_font_role_prop { #1 / weights } \l__kkbeamer_font_tmp_tl
+      {
+        \keyval_parse:nnV
+          { \msg_error:nnn { kkbeamer } { weight-without-fonts } }
+          { \__kkbeamer_font_add_face:nnn {#2} }
+          \l__kkbeamer_font_tmp_tl
+      }
+  }
+\cs_new_protected:Npn \__kkbeamer_font_add_face:nnn #1#2#3
+  {
+    \clist_map_inline:nn { latin , latin_options , ja , ja_options }
+      { \tl_clear:c { l__kkbeamer_font_w_##1_tl } }
+    \keys_set:nn { kkbeamer / font / weight } {#3}
+    \tl_if_empty:cF { l__kkbeamer_font_w_#1_tl }
+      {
+        \tl_put_right:Ne \l__kkbeamer_font_opts_tl
+          {
+            \tl_if_empty:NF \l__kkbeamer_font_opts_tl { , }
+            FontFace = { \__kkbeamer_font_series:n {#2} } { n }
+              {
+                Font = \exp_not:v { l__kkbeamer_font_w_#1_tl }
+                \tl_if_empty:cF { l__kkbeamer_font_w_#1_options_tl }
+                  { , \exp_not:v { l__kkbeamer_font_w_#1_options_tl } }
+              }
+          }
+      }
+  }
+
+%% #1 = 役割名, #2 = 言語, #3 = 設定する命令の並び（\setmainfont や \setfontfamily\cs）
+\cs_new_protected:Npn \__kkbeamer_font_apply_one:nnn #1#2#3
+  {
+    \prop_if_in:NnT \g__kkbeamer_font_role_prop { #1 / #2 }
+      {
+        \__kkbeamer_font_build_options:nn {#1} {#2}
+        \use:e
+          {
+            \exp_not:n {#3}
+              { \prop_item:Nn \g__kkbeamer_font_role_prop { #1 / #2 } }
+              [ \exp_not:V \l__kkbeamer_font_opts_tl ]
+          }
+      }
+  }
+\cs_new_protected:Npn \__kkbeamer_font_apply_role:n #1
+  {
+    \str_case:nnF {#1}
+      {
+        { serif }
+          {
+            \__kkbeamer_font_apply_one:nnn {#1} { latin } { \setmainfont }
+            \__kkbeamer_font_apply_one:nnn {#1} { ja }    { \setmainjfont }
+          }
+        { sans }
+          {
+            \__kkbeamer_font_apply_one:nnn {#1} { latin } { \setsansfont }
+            \__kkbeamer_font_apply_one:nnn {#1} { ja }    { \setsansjfont }
+          }
+        { mono }
+          {
+            \__kkbeamer_font_apply_one:nnn {#1} { latin } { \setmonofont }
+            \__kkbeamer_font_apply_one:nnn {#1} { ja }    { \setmonojfont }
+          }
+      }
+      {
+        %% 任意の役割: \kkbeamer@family@<名>@latin / @ja を作る（あれば作り直す）
+        \use:e
+          {
+            \exp_not:N \__kkbeamer_font_apply_one:nnn {#1} { latin }
+              { \exp_not:N \setfontfamily \exp_not:c { kkbeamer@family@#1@latin } }
+            \exp_not:N \__kkbeamer_font_apply_one:nnn {#1} { ja }
+              { \exp_not:N \setjfontfamily \exp_not:c { kkbeamer@family@#1@ja } }
+          }
+      }
+  }
+
+\cs_new_protected:Npn \__kkbeamer_font_apply_text:
+  {
+    \bool_if:NT \l__kkbeamer_font_text_dirty_bool
+      {
+        \bool_set_false:N \l__kkbeamer_font_text_dirty_bool
+        %% 和文は \normalfont で \kanjifamilydefault に戻るので、それも揃える
+        \str_case:Vn \l__kkbeamer_font_text_tl
+          {
+            { sans }
+              {
+                \cs_set:Npn \familydefault { \sfdefault }
+                \cs_set:Npn \kanjifamilydefault { \gtdefault }
+              }
+            { serif }
+              {
+                \cs_set:Npn \familydefault { \rmdefault }
+                \cs_set:Npn \kanjifamilydefault { \mcdefault }
+              }
+          }
+      }
+  }
+
+\cs_new_protected:Npn \__kkbeamer_font_load_math:NN #1#2
+  {
+    \@ifpackageloaded { unicode-math } { } { \RequirePackage { unicode-math } }
+    \use:e { \exp_not:N \setmathfont { \exp_not:V #1 } [ \exp_not:V #2 ] }
+  }
+\cs_new_protected:Npn \__kkbeamer_font_apply_math:
+  {
+    \bool_if:NT \l__kkbeamer_font_math_dirty_bool
+      {
+        \bool_set_false:N \l__kkbeamer_font_math_dirty_bool
+        \str_if_eq:VnTF \l__kkbeamer_font_math_tl { none }
+          {
+            \bool_set_true:N \l__kkbeamer_font_math_none_bool
+            \@ifpackageloaded { unicode-math }
+              { \msg_warning:nn { kkbeamer } { math-loaded } } { }
+          }
+          {
+            \bool_set_false:N \l__kkbeamer_font_math_none_bool
+            \__kkbeamer_font_load_math:NN
+              \l__kkbeamer_font_math_tl \l__kkbeamer_font_math_options_tl
+          }
+      }
+  }
+
+%% プリアンブルでの \kkbeamersetup の最後に呼ぶ: 書いた順に fontspec へ渡す
+\cs_new_protected:Npn \__kkbeamer_font_apply:
+  {
+    \cs_gset:Npe \Cjascale { \tl_use:N \l__kkbeamer_font_ja_scale_tl }
+    \seq_map_inline:Nn \g__kkbeamer_font_dirty_seq
+      { \__kkbeamer_font_apply_role:n {##1} }
+    \seq_gclear:N \g__kkbeamer_font_dirty_seq
+    \__kkbeamer_font_apply_text:
+    \__kkbeamer_font_apply_math:
+    \normalfont
+  }
+
+%% \begin{document} の直前: 誰も数式フォントを決めていなければ、プリセットの既定を入れる
+\AddToHook { begindocument / before }
+  {
+    \bool_if:NF \l__kkbeamer_font_math_none_bool
+      {
+        \tl_if_empty:NF \l__kkbeamer_font_default_math_tl
+          {
+            \bool_lazy_and:nnF
+              { \bool_if_exist_p:N \g__um_main_font_defined_bool }
+              { \g__um_main_font_defined_bool }
+              {
+                \__kkbeamer_font_load_math:NN
+                  \l__kkbeamer_font_default_math_tl \l__kkbeamer_font_math_options_tl
+              }
+          }
+      }
+  }
+
+%% ---------------------------------------------------------------------------
+%% 命令
+%% ---------------------------------------------------------------------------
+%% 役割の切り替え: \kkbfamily{serif|sans|mono|<名>}
+\NewDocumentCommand \kkbfamily { m }
+  {
+    \str_case:nnF {#1}
+      {
+        { serif } { \rmfamily }
+        { sans }  { \sffamily }
+        { mono }  { \ttfamily }
+      }
+      {
+        \bool_lazy_or:nnTF
+          { \cs_if_exist_p:c { kkbeamer@family@#1@latin } }
+          { \cs_if_exist_p:c { kkbeamer@family@#1@ja } }
+          {
+            \cs_if_exist_use:c { kkbeamer@family@#1@latin }
+            \cs_if_exist_use:c { kkbeamer@family@#1@ja }
+          }
+          { \msg_error:nnn { kkbeamer } { unknown-role } {#1} }
+      }
+  }
+
+%% 役割 #1 に切り替える命令 #2 を作る。#4 = switch（\bfseries 型）|text（\textbf 型）
+%% #3 = new（未定義のときだけ）| renew（定義済みのときだけ）| own（未定義か、同じ役割が作ったもの。
+%%      キー command / text-command 用。プリアンブルで同じ役割を書き直しても壊れないように）
+\bool_new:N \l__kkbeamer_font_cmd_ok_bool
+\cs_new_protected:Npn \__kkbeamer_font_define_command:nNnn #1#2#3#4
+  {
+    \__kkbeamer_font_check_command:nNn {#1} #2 {#3}
+    \bool_if:NT \l__kkbeamer_font_cmd_ok_bool
+      {
+        \__kkbeamer_font_install:nNn {#1} #2 {#4}
+        \prop_gput:Nen \g__kkbeamer_font_owner_prop { \cs_to_str:N #2 } {#1}
+        %% LaTeX は \begin{document} で \itshape・\upshape などを定義し直す（\reinstall@nfss@defs）。
+        %% 作り直した命令が消えないよう、\begin{document} の後にもう一度入れる。
+        \tl_gput_right:Nn \g__kkbeamer_font_install_tl
+          { \__kkbeamer_font_install:nNn {#1} #2 {#4} }
+      }
+  }
+\tl_new:N \g__kkbeamer_font_install_tl
+\cs_new_protected:Npn \__kkbeamer_font_install:nNn #1#2#3
+  {
+    \str_if_eq:nnTF {#3} { text }
+      { \DeclareTextFontCommand #2 { \kkbfamily {#1} } }
+      { \cs_gset_protected:Npn #2 { \kkbfamily {#1} } }
+  }
+\AddToHook { begindocument } { \g__kkbeamer_font_install_tl }
+\cs_new_protected:Npn \__kkbeamer_font_check_command:nNn #1#2#3
+  {
+    \bool_set_true:N \l__kkbeamer_font_cmd_ok_bool
+    \str_if_eq:nnTF {#3} { renew }
+      {
+        \cs_if_exist:NF #2
+          {
+            \bool_set_false:N \l__kkbeamer_font_cmd_ok_bool
+            \msg_error:nne { kkbeamer } { command-undefined } { \token_to_str:N #2 }
+          }
+      }
+      {
+        \cs_if_exist:NT #2
+          {
+            \bool_lazy_and:nnF
+              { \str_if_eq_p:nn {#3} { own } }
+              {
+                \str_if_eq_p:ee
+                  { \prop_item:Ne \g__kkbeamer_font_owner_prop { \cs_to_str:N #2 } } {#1}
+              }
+              {
+                \bool_set_false:N \l__kkbeamer_font_cmd_ok_bool
+                \msg_error:nne { kkbeamer } { command-defined } { \token_to_str:N #2 }
+              }
+          }
+      }
+  }
+\cs_generate_variant:Nn \__kkbeamer_font_define_command:nNnn { V , e }
+\cs_generate_variant:Nn \prop_item:Nn { Ne }
+
+%% \kkbNewFontFamily{\命令}{<中身>} / \kkbRenewFontFamily{\命令}{<中身>}
+%% 中身は役割と同じキー。役割名は命令名（\headfont なら headfont）で、\kkbfamily{headfont} でも使える。
+\cs_new_protected:Npn \__kkbeamer_font_new_family:Nnn #1#2#3
+  {
+    \kkbeamer_if_preamble:TF
+      {
+        \str_case:enF { \cs_to_str:N #1 }
+          {
+            { serif } { \msg_error:nnn { kkbeamer } { reserved-role } { serif } }
+            { sans }  { \msg_error:nnn { kkbeamer } { reserved-role } { sans } }
+            { mono }  { \msg_error:nnn { kkbeamer } { reserved-role } { mono } }
+          }
+          {
+            \__kkbeamer_font_check_command:eNn { \cs_to_str:N #1 } #1 {#3}
+            \bool_if:NT \l__kkbeamer_font_cmd_ok_bool
+              {
+                \__kkbeamer_font_role:en { \cs_to_str:N #1 } {#2}
+                \__kkbeamer_font_apply:
+                \__kkbeamer_font_define_command:eNnn { \cs_to_str:N #1 } #1 {#3} { switch }
+              }
+          }
+      }
+      { \msg_error:nne { kkbeamer } { family-in-body } { \token_to_str:N #1 } }
+  }
+\cs_generate_variant:Nn \__kkbeamer_font_check_command:nNn { e }
+\NewDocumentCommand \kkbNewFontFamily { m m }
+  { \__kkbeamer_font_new_family:Nnn #1 {#2} { new } }
+\NewDocumentCommand \kkbRenewFontFamily { m m }
+  { \__kkbeamer_font_new_family:Nnn #1 {#2} { renew } }
+
+%% \kkbweight{<ウェイト>}: weights で足したウェイトに切り替える（\fontseries の名前でもよい）
+\NewDocumentCommand \kkbweight { m }
+  {
+    \cs_if_exist:NTF \fontseriesforce
+      { \fontseriesforce { \__kkbeamer_font_series:n {#1} } }
+      { \fontseries { \__kkbeamer_font_series:n {#1} } }
+    \selectfont
+  }
+
+%% \kkbaddfontfeatures{latin={…}, ja={…}}: 今の書体に OpenType の機能を足す
+\keys_define:nn { kkbeamer / font / features }
+  {
+    latin .code:n = \addfontfeatures {#1} ,
+    ja    .code:n = \addjfontfeatures {#1} ,
+  }
+\NewDocumentCommand \kkbaddfontfeatures { m }
+  { \keys_set:nn { kkbeamer / font / features } {#1} }
+
+%% ---------------------------------------------------------------------------
+%% 文字サイズ
+%% ---------------------------------------------------------------------------
+%% #1 に値 #2 を設定（単位なしは \kkbunit 倍）
+\cs_new_protected:Npn \__kkbeamer_font_to_dim:Nn #1#2
+  {
+    \regex_match:nnTF { \A \s* [+\-]? ( \d+ \.? \d* | \. \d+ ) \s* \Z } {#2}
+      { \dim_set:Nn #1 { \fp_to_dim:n { (#2) * \kkbunit } } }
+      { \dim_set:Nn #1 {#2} }
+  }
+\cs_generate_variant:Nn \__kkbeamer_font_to_dim:Nn { NV , cv }
+
+\cs_new_protected:Npn \__kkbeamer_font_compute:
+  {
+    \__kkbeamer_font_to_dim:NV \l__kkbeamer_font_tmp_dim \l__kkbeamer_font_size_tl
+    \clist_map_inline:Nn \c__kkbeamer_font_sizes_clist
+      {
+        \tl_if_empty:cTF { l__kkbeamer_font_fixed_##1_tl }
+          {
+            \dim_set:cn { l_kkbeamer_font_##1_dim }
+              {
+                \fp_to_dim:n
+                  {
+                    \l__kkbeamer_font_tmp_dim * \__kkbeamer_font_auto_factor:n {##1}
+                  }
+              }
+          }
+          {
+            \__kkbeamer_font_to_dim:cv { l_kkbeamer_font_##1_dim }
+              { l__kkbeamer_font_fixed_##1_tl }
+          }
+        \dim_set:cn { l_kkbeamer_font_##1_bs_dim }
+          {
+            \fp_to_dim:n
+              {
+                \dim_use:c { l_kkbeamer_font_##1_dim } * \__kkbeamer_font_leading:n {##1}
+              }
+          }
+      }
+  }
+%% 自動のときの倍率: \large 以上は scale の累乗、\small 以下は固定比（LaTeX 標準に近い比）
+\cs_new:Npn \__kkbeamer_font_auto_factor:n #1
+  {
+    \str_case:nn {#1}
+      {
+        { tiny }         { 0.55 }
+        { scriptsize }   { 0.7 }
+        { footnotesize } { 0.8 }
+        { small }        { 0.9 }
+        { normalsize }   { 1 }
+        { large }        { ( \l__kkbeamer_font_scale_tl ) ^ 1 }
+        { Large }        { ( \l__kkbeamer_font_scale_tl ) ^ 2 }
+        { LARGE }        { ( \l__kkbeamer_font_scale_tl ) ^ 3 }
+        { huge }         { ( \l__kkbeamer_font_scale_tl ) ^ 4 }
+        { Huge }         { ( \l__kkbeamer_font_scale_tl ) ^ 5 }
+      }
+  }
+%% 行送りの倍率: \large 以上は leading-large
+\cs_new:Npn \__kkbeamer_font_leading:n #1
+  {
+    \str_case:nnF {#1}
+      {
+        { large } { ( \l__kkbeamer_font_leading_large_tl ) }
+        { Large } { ( \l__kkbeamer_font_leading_large_tl ) }
+        { LARGE } { ( \l__kkbeamer_font_leading_large_tl ) }
+        { huge }  { ( \l__kkbeamer_font_leading_large_tl ) }
+        { Huge }  { ( \l__kkbeamer_font_leading_large_tl ) }
+      }
+      { ( \l__kkbeamer_font_leading_tl ) }
+  }
+
+%% \kkbeamersetup の後: プリアンブルなら書体をその場で fontspec に渡し、文字サイズを計算し直す
+\cs_new_protected:Npn \__kkbeamer_font_update:
+  {
+    \kkbeamer_if_preamble:TF
+      { \__kkbeamer_font_compute: \__kkbeamer_font_apply: }
+      { \__kkbeamer_font_compute: \normalsize }
+  }
+\kkbeamer_register_update:n { \__kkbeamer_font_update: }
+\AtBeginDocument { \__kkbeamer_font_compute: \normalsize }
+
+%% 任意の大きさ: \kkbfontsize{<値>}[<行送り倍率>]（値は単位なしなら単位）
+%% 行送りは \kkbfontsize{<値>/<行送り倍率>} とも書ける。TikZ の \node[font=…] や tblr の
+%% Q[font=…] のように、オプションの中で ] を書けない場所で使う（\kkbfontsize{20/1.2}）。
+%% / で分けるのは、前が数か単位付きの数（20、0.84em）で、後ろが数のときだけ
+%% （\kkbfontsize{\textwidth/20} のような寸法の式はそのまま寸法として読む）。
+%% [ ] と / の両方を書いたら [ ] が勝つ。
+%% 値と行送りは、読む前に展開する（\kkbfontsize{\mysize}[\mylead]、\def\mysize{20/1.2} の
+%% \kkbfontsize{\mysize}、TikZ の kkb font size=\mysize も書ける）。\textwidth のような寸法の
+%% レジスタは展開されずに残るので、式はそのまま寸法として読む。
+\regex_const:Nn \c__kkbeamer_font_size_leading_regex
+  { \A \s* ( [+\-]? (?: \d+ \.? \d* | \. \d+ ) \s* (?: [a-zA-Z]{2} )? ) \s* / \s*
+    ( [+\-]? (?: \d+ \.? \d* | \. \d+ ) ) \s* \Z }
+\seq_new:N \l__kkbeamer_font_size_seq
+\tl_new:N  \l__kkbeamer_font_size_value_tl
+\tl_new:N  \l__kkbeamer_font_size_leading_tl
+%% #1 = <値> または <値>/<行送り倍率>。\l__kkbeamer_font_size_value_tl と …_leading_tl に分ける
+\cs_new_protected:Npn \__kkbeamer_font_split_size:n #1
+  {
+    \regex_extract_once:NnNTF \c__kkbeamer_font_size_leading_regex {#1}
+      \l__kkbeamer_font_size_seq
+      {
+        \tl_set:Ne \l__kkbeamer_font_size_value_tl
+          { \seq_item:Nn \l__kkbeamer_font_size_seq { 2 } }
+        \tl_set:Ne \l__kkbeamer_font_size_leading_tl
+          { \seq_item:Nn \l__kkbeamer_font_size_seq { 3 } }
+      }
+      {
+        \tl_set:Nn \l__kkbeamer_font_size_value_tl {#1}
+        \tl_set_eq:NN \l__kkbeamer_font_size_leading_tl \l__kkbeamer_font_leading_tl
+      }
+  }
+\cs_generate_variant:Nn \__kkbeamer_font_split_size:n { e }
+\NewDocumentCommand \kkbfontsize { m o }
+  {
+    \__kkbeamer_font_split_size:e {#1}
+    \IfValueT {#2} { \tl_set:Ne \l__kkbeamer_font_size_leading_tl {#2} }
+    \__kkbeamer_font_to_dim:NV \l__kkbeamer_font_tmp_dim \l__kkbeamer_font_size_value_tl
+    \fontsize
+      { \dim_use:N \l__kkbeamer_font_tmp_dim }
+      { \fp_to_dim:n { \l__kkbeamer_font_tmp_dim * ( \l__kkbeamer_font_size_leading_tl ) } }
+    \selectfont
+  }
+%% TikZ のキー kkb font size=<値>/<行送り倍率>: 今の font の後ろに \kkbfontsize を足す。
+%% font={…} を後に書くと font の中身ごと入れ替わる（TikZ の font と同じ）ので、font の後に書く。
+%%   \node[font=\sffamily\bfseries, kkb font size=20/1.2] {…};
+\tikzset
+  {
+    kkb~font~size/.code =
+      {
+        \tl_if_exist:NF \tikz@textfont { \tl_set:Nn \tikz@textfont { } }
+        \tl_put_right:Nn \tikz@textfont { \kkbfontsize {#1} }
+      } ,
+  }
+
+%% 既定値
+\tl_set:Nn \l__kkbeamer_font_size_tl          { 22 }
+\tl_set:Nn \l__kkbeamer_font_scale_tl         { 1.2 }
+\tl_set:Nn \l__kkbeamer_font_leading_tl       { 1.5 }
+\tl_set:Nn \l__kkbeamer_font_leading_large_tl { 1.25 }
+
+%% 通常の catcode 側から使う別名
+\cs_new:Npn \kkbeamer@fontsize #1 { \dim_use:c { l_kkbeamer_font_#1_dim } }
+\cs_new:Npn \kkbeamer@fontbs   #1 { \dim_use:c { l_kkbeamer_font_#1_bs_dim } }
+
+\ExplSyntaxOff
+%% ===========================================================================
+%% LaTeX のサイズ命令を、計算済みの寸法で定義し直す（beamer の size11.clo などを置き換える）
+%% 数式前後のアキも文字サイズに比例させる。
+%% ===========================================================================
+\DeclareRobustCommand\normalsize{%
+  \@setfontsize\normalsize{\kkbeamer@fontsize{normalsize}}{\kkbeamer@fontbs{normalsize}}%
+  \abovedisplayskip=1\dimexpr\kkbeamer@fontsize{normalsize}\relax
+    plus .25\dimexpr\kkbeamer@fontsize{normalsize}\relax
+    minus .5\dimexpr\kkbeamer@fontsize{normalsize}\relax
+  \abovedisplayshortskip=0pt plus .25\dimexpr\kkbeamer@fontsize{normalsize}\relax
+  \belowdisplayshortskip=.6\dimexpr\kkbeamer@fontsize{normalsize}\relax
+    plus .3\dimexpr\kkbeamer@fontsize{normalsize}\relax
+    minus .3\dimexpr\kkbeamer@fontsize{normalsize}\relax
+  \belowdisplayskip=\abovedisplayskip
+  \let\@listi\@listI}
+\DeclareRobustCommand\small{%
+  \@setfontsize\small{\kkbeamer@fontsize{small}}{\kkbeamer@fontbs{small}}}
+\DeclareRobustCommand\footnotesize{%
+  \@setfontsize\footnotesize{\kkbeamer@fontsize{footnotesize}}{\kkbeamer@fontbs{footnotesize}}}
+\DeclareRobustCommand\scriptsize{%
+  \@setfontsize\scriptsize{\kkbeamer@fontsize{scriptsize}}{\kkbeamer@fontbs{scriptsize}}}
+\DeclareRobustCommand\tiny{%
+  \@setfontsize\tiny{\kkbeamer@fontsize{tiny}}{\kkbeamer@fontbs{tiny}}}
+\DeclareRobustCommand\large{%
+  \@setfontsize\large{\kkbeamer@fontsize{large}}{\kkbeamer@fontbs{large}}}
+\DeclareRobustCommand\Large{%
+  \@setfontsize\Large{\kkbeamer@fontsize{Large}}{\kkbeamer@fontbs{Large}}}
+\DeclareRobustCommand\LARGE{%
+  \@setfontsize\LARGE{\kkbeamer@fontsize{LARGE}}{\kkbeamer@fontbs{LARGE}}}
+\DeclareRobustCommand\huge{%
+  \@setfontsize\huge{\kkbeamer@fontsize{huge}}{\kkbeamer@fontbs{huge}}}
+\DeclareRobustCommand\Huge{%
+  \@setfontsize\Huge{\kkbeamer@fontsize{Huge}}{\kkbeamer@fontbs{Huge}}}
+
+%% ---------------------------------------------------------------------------
+%% 文節での改行（和文）
+%%   \kkbphrasebreak    以降（グループの中）の段落で、和文を文節の切れ目でだけ改行させる
+%%   \kkbnophrasebreak  元に戻す
+%% 文節は字の種類の切り替わりで推定する（kkbeamer-phrase.lua）。見出しでは heading/phrase-break が使う。
+%% ---------------------------------------------------------------------------
+\newattribute\kkbeamer@phrase
+%% .lua も .sty と同じ置き場（TEXINPUTS）から探す
+\directlua{dofile(kpse.find_file("kkbeamer-phrase.lua", "tex") or kpse.find_file("kkbeamer-phrase.lua", "lua"))}
+\newcommand\kkbphrasebreak{\kkbeamer@phrase=1\relax}
+\newcommand\kkbnophrasebreak{\kkbeamer@phrase=-"7FFFFFFF\relax}
+\ExplSyntaxOn
+
+
+%% 既定のプリセットを読み込み時に入れておく（後から書いた設定や fontspec の命令が勝つ）
+\__kkbeamer_font_reset:
+\__kkbeamer_font_preset_source:
+\__kkbeamer_font_compute:
+\__kkbeamer_font_apply:

@@ -1,0 +1,238 @@
+%% 12–21  行分割（badness・penalty・デメリット）
+
+%% この章の図の部品（preamble の tex box / tex glue の上に足す）
+%%   色     グルーと badness は clay（01 と同じ）、penalty と足りない分は 2つ目の強調色（線は info、字は
+%%          infostrong。元の発表の赤の役）
+%%   lb word   語の箱。幅は 1 つずつ決める（行の幅をそろえるため）。字の基線は箱どうしでそろえる
+%%   lb faded  切った後ろの語
+%%   \lbwords[<箱のキー>]{<名前>}{<y>}{<語>/<箱の幅>/<後ろのグルーの長さ>, …}
+%%             語の箱を x=0 から並べ、間にグルーを描く。箱の名前は <名前>-1, <名前>-2, …
+\tikzset{
+  lb word/.style  = {tex box, minimum height=40\kkbunit, inner sep=0pt, outer sep=0pt,
+                     text height=.7em, text depth=.22em,
+                     font=\rmfamily\kkbfontsize{22/1}, text=ink},
+  lb faded/.style = {draw=line, fill=surface, text=caption},
+  lb text/.style  = {fig label, font=\sffamily\kkbfontsize{22/1.2}},
+  lb head/.style  = {fig label, font=\sffamily\bfseries\kkbfontsize{24/1.2}},
+  lb math/.style  = {fig label, font=\kkbfontsize{24/1}},
+  lb dim/.style   = {draw=ink, line width=1\kkbunit,
+                     %% 矢じりのキーは \csname の中で読まれるので、長さは展開して値にして渡す
+                     {Stealth[length=\the\dimexpr10\kkbunit, width=\the\dimexpr8\kkbunit]}-%
+                     {Stealth[length=\the\dimexpr10\kkbunit, width=\the\dimexpr8\kkbunit]}},
+}
+%%   lb range  20 の範囲のカード（card の余白を詰める）
+\tcbset{lb range/.style={top=16\kkbunit, bottom=16\kkbunit, left=24\kkbunit, right=24\kkbunit,
+  fontupper=\kkbfontsize{24/1.3}}}
+\newcommand\lbwords[4][]{%
+  \foreach \lbw/\lbbw/\lbg [count=\lbi, remember=\lbi as \lbj (initially 0),
+                            remember=\lbg as \lbpg (initially 0)] in {#4}{%
+    \ifnum\lbi=1
+      \node[lb word, minimum width=\lbbw\kkbunit, anchor=west, #1] (#2-\lbi) at (0,#3) {\lbw};
+    \else
+      \node[lb word, minimum width=\lbbw\kkbunit, anchor=west, #1] (#2-\lbi)
+        at ([xshift=\lbpg\kkbunit]#2-\lbj.east) {\lbw};
+      \draw[tex glue] (#2-\lbj.east) -- (#2-\lbi.west);
+    \fi}}
+
+%% ---------------------------------------------------------------------------
+%% 12  扉
+\kkbsectionart[cactus]{images/door-lines}
+\section[行分割]{Line Breaking}
+\begin{frame}[plain]\sectionpage\end{frame}
+
+%% 13  段落は 1 本の水平リスト（語 7 つとグルー 6 つで本文の幅 816）
+\begin{frame}{段落はまず 1 本の水平リストになる}
+  %% 本文を { } で始めると beamer はフレームの副題として読むので、\begingroup で囲む
+  \begingroup\rmfamily\kkbfontsize{30}[1.3]The quick brown fox jumps over the lazy dog.\par\endgroup
+  \kkbvgap[2]
+  \noindent
+  \begin{tikzpicture}[x=\kkbunit, y=\kkbunit]
+    \lbwords[minimum height=48\kkbunit, font=\rmfamily\kkbfontsize{24/1}]{w}{0}
+      {The/66/44, quick/90/44, brown/98/44, fox/60/44, jumps/98/44, over/78/44, the/60/0}
+    %% 分割できる点（グルーの下の三角）
+    \foreach \i [evaluate=\i as \j using int(\i+1)] in {1,...,6}
+      \fill[clay] ($(w-\i.east)!.5!(w-\j.west)$) ++(0,-36) -- ++(-8,-14) -- ++(16,0) -- cycle;
+    \node[lb text, text=clay, anchor=north west] at (0,-64) {分割できる点（グルー）};
+    %% 凡例
+    \draw[tex box] (0,-164) rectangle ++(44,30);
+    \node[lb text, anchor=west] at (58,-149) {箱（文字）};
+    \draw[tex glue] (240,-149) -- ++(44,0);
+    \node[lb text, anchor=west] at (298,-149) {グルー};
+  \end{tikzpicture}
+\end{frame}
+
+%% 14  どこで切るか（どの行も目標の幅 384 にそろえる。最後の行だけ自然な幅）
+\begin{frame}{どこで切るか}
+  \noindent
+  \begin{tikzpicture}[x=\kkbunit, y=\kkbunit, lb word/.append style={minimum height=36\kkbunit}]
+    \node[lb head, anchor=north west] at (0,0) {A\quad どの行も少しずつ伸びる};
+    \node[lb head, anchor=north west] at (431,0) {B\quad 1 行目だけ大きく伸びる};
+    \begin{scope}[shift={(0,-62)}]
+      \lbwords{a1}{0}{The/64/78, quick/80/78, brown/84/0}
+      \lbwords{a2}{-46}{fox/60/85, jumps/84/85, over/70/0}
+      \lbwords{a3}{-92}{the/60/24, lazy/68/24, dog./70/0}
+    \end{scope}
+    \begin{scope}[shift={(431,-62)}]
+      %% 大きく伸びたグルー
+      \fill[accentsoft] (64,-18) rectangle ++(240,36);
+      \lbwords{b1}{0}{The/64/240, quick/80/0}
+      \lbwords{b2}{-46}{brown/84/78, fox/60/78, jumps/84/0}
+      \lbwords{b3}{-92}{over/70/93, the/60/93, lazy/68/0}
+      \lbwords{b4}{-138}{dog./70/0}
+    \end{scope}
+  \end{tikzpicture}
+  \kkbvgap
+  伸ばし具合で行ごとに点数をつける $\rightarrow$ {\sffamily\bfseries\color{clay}badness}\par
+\end{frame}
+
+%% 15  badness の元になる比率
+\begin{frame}{badness はどれだけ無理に伸ばしたか}
+  \noindent
+  \begin{tikzpicture}[x=\kkbunit, y=\kkbunit]
+    \draw[tex box] (0,-24) rectangle (132,24);
+    \draw[tex glue] (132,0) -- (204,0);
+    \draw[tex box] (204,-24) rectangle (368,24);
+    \draw[tex glue] (368,0) -- (440,0);
+    \draw[tex box] (440,-24) rectangle (558,24);
+    \draw[info, fill=infosoft, line width=1.5\kkbunit, dash pattern=on 6\kkbunit off 4\kkbunit]
+      (558,-24) rectangle (720,24);
+    \node[lb text, text=infostrong] at (639,0) {足りない分};
+    \draw[lb dim] (0,40) -- (720,40);
+    \node[lb text, anchor=south] at (360,52) {目標の幅};
+    \draw[lb dim] (0,-40) -- (558,-40);
+    \node[lb text, anchor=north] at (279,-52) {自然な幅};
+  \end{tikzpicture}
+  \kkbvgap[2]
+  \begingroup\kkbfontsize{30}[1.3]%
+    $r = \dfrac{\textcolor{infostrong}{\text{足りない分}}}{\textcolor{clay}{\text{伸ばせる量の合計}}}$\par
+  \endgroup
+\end{frame}
+
+%% 16  b ≈ 100 r^3
+\begin{frame}{大きく伸ばすほど急に悪くなる}
+  \begin{columns}[c]
+    \begin{column}{432\kkbunit}
+      \begin{tikzpicture}
+        \begin{axis}[kkb chart, width=330\kkbunit, height=200\kkbunit,
+            xmin=0, xmax=2.2, ymin=0, ymax=1000,
+            xtick={0,0.5,1,1.5,2}, ytick={0,500,1000},
+            xlabel={$r$}, ylabel={$b$},
+            label style={font=\kkbfontsize{24/1}},
+            xlabel style={at={(axis description cs:1,0)}, anchor=west, xshift=12\kkbunit},
+            ylabel style={at={(axis description cs:0,1)}, anchor=south, rotate=-90, yshift=12\kkbunit}]
+          \addplot[kkb series=clay, mark=none, smooth, domain=0:2.154, samples=80] {100*x^3};
+        \end{axis}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{360\kkbunit}
+      {\kkbfontsize{48}[1.2]$b \approx 100\,r^3$\par}
+      \vspace{\kkbgap}
+      {\sffamily\bfseries\color{clay}少しずつ分けて\\伸ばすほうがいい\par}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% 17  閾値
+\begin{frame}{閾値は整数で書ける}
+  \framesubtitle{100 倍してあるので閾値を整数で決められる}
+  \begin{kkbbench}[hero=2, head=.4]
+    閾値 & $b$ & 許す伸び \\
+    {\mdseries\ttfamily\textbackslash pretolerance} & 100 & $r \le 1$ \\
+    {\mdseries\ttfamily\textbackslash tolerance} & 200 & $r \le 1.26$ \\
+    上限 & 10000 & $r \approx 4.64$ \\
+  \end{kkbbench}
+\end{frame}
+
+%% 18  badness と penalty
+\begin{frame}{badness と penalty}
+  \noindent
+  \begin{tikzpicture}[x=\kkbunit, y=\kkbunit, lb word/.append style={minimum height=52\kkbunit,
+      font=\rmfamily\kkbfontsize{26/1}}]
+    \lbwords{p}{0}{The/74/52, quick/98/52, brown/104/52, fox/72/0}
+    %% 切った後ろ（次の行へ行く語）
+    \node[lb word, lb faded, minimum width=104\kkbunit, anchor=west] (p-5) at ([xshift=52\kkbunit]p-4.east) {jumps};
+    \node[lb word, lb faded, minimum width=86\kkbunit, anchor=west] (p-6) at ([xshift=52\kkbunit]p-5.east) {over};
+    \draw[tex glue] (p-4.east) -- (p-5.west);
+    \draw[tex glue=line] (p-5.east) -- (p-6.west);
+    \coordinate (cut) at ($(p-4.east)!.5!(p-5.west)$);
+    %% badness: 1 行にした部分
+    \draw[clay, line width=2\kkbunit] (0,40) -- (0,56) -- (cut |- 0,56) -- (cut |- 0,40);
+    \node[lb text, font=\sffamily\kkbfontsize{24/1.2}, anchor=south west] at (0,70)
+      {{\bfseries\color{clay}badness $b$}\quad 1 行にしたときの空白の伸び};
+    %% penalty: ここで切る
+    \draw[info, line width=2.5\kkbunit] (cut |- 0,40) -- (cut |- 0,-36);
+    \node[lb text, font=\sffamily\kkbfontsize{24/1.2}, anchor=north] at (cut |- 0,-44)
+      {{\bfseries\color{infostrong}penalty $p$}\quad ここで切る代償};
+  \end{tikzpicture}
+\end{frame}
+
+%% 19  penalty の範囲（上から p の大きい順）と、よく使う命令
+\begin{frame}{penalty の値で切れるかどうかが決まる}
+  \begin{columns}[c]
+    \begin{column}{408\kkbunit}
+      %% 列の中では kkbgrid の前後の空き（\kkbgap）が本文の頭と末尾の空きとして除かれないので 0 にする
+      \begin{kkbgrid}[raster columns=1]
+        \begin{card}[lb range, colback=infosoft]
+          \makebox[132\kkbunit][l]{\sffamily\bfseries\color{ink}切れない}{\color{infostrong}$p \ge 10000$}
+        \end{card}
+        \begin{card}[lb range]
+          \makebox[132\kkbunit][l]{\sffamily\bfseries\color{ink}切れる}{\color{ink}$-10000 < p < 10000$}
+        \end{card}
+        \begin{card}[lb range, colback=accentsoft]
+          \makebox[132\kkbunit][l]{\sffamily\bfseries\color{ink}必ず切る}{\color{accentstrong}$p \le -10000$}
+        \end{card}
+      \end{kkbgrid}
+    \end{column}
+    \begin{column}{384\kkbunit}
+\begin{codeblock}[title=よく使う命令]
+\nobreak    = \penalty10000
+\allowbreak = \penalty0
+\break      = \penalty-10000
+\end{codeblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% 20  デメリット
+\begin{frame}{デメリットは分割点を採ったときのコスト}
+  \begingroup\kkbfontsize{34}[1.3]\noindent
+    $\displaystyle d = \begin{cases}
+      (l+b)^2 + p^2 & (0 \le p < 10000) \\
+      (l+b)^2 - p^2 & (-10000 < p < 0) \\
+      (l+b)^2       & (p \le -10000)
+    \end{cases}$\par\endgroup
+  %% cases の最後の行の深さ（支柱）が墨より 6 単位ほど下に出るので、その分を引く
+  \kkbvgap[2]\vspace{-6\kkbunit}
+  $l$ は \code{\textbackslash linepenalty}（ふだんは 10）\par
+\end{frame}
+
+%% 21  ハイフンで切るか（行の幅 400。上は con- で切る、下は brown までを伸ばす）
+\begin{frame}{ハイフンで切るか比べる}
+  \noindent
+  \begin{tikzpicture}[x=\kkbunit, y=\kkbunit, lb word/.append style={minimum height=36\kkbunit},
+      big/.style={lb math, font=\kkbfontsize{28/1}}]
+    %% ハイフンで切る
+    \node[lb head, text=clay, anchor=west] at (0,0) {ハイフンで切る};
+    \begin{scope}[shift={(192,0)}]
+      \lbwords{h}{0}{The/64/34, quick/80/34, brown/84/34, con-/70/0}
+    \end{scope}
+    \draw[info, line width=2.5\kkbunit] (604,-26) -- (604,26);
+    \node[lb math, text=infostrong, anchor=west] at (616,0) {$p = 50$};
+    \node[lb math, anchor=base west] at (192,-52) {$b = 30$};
+    \node[big, anchor=base west] at (336,-52) {$d = (10+30)^2 + 50^2 = \textcolor{clay}{\mathbf{4100}}$};
+    %% 切らない（同じ幅まで伸ばす）
+    \begin{scope}[shift={(0,-122)}]
+      \node[lb head, anchor=west] at (0,0) {切らない};
+      \fill[accentsoft] (256,-18) rectangle ++(86,36);
+      \fill[accentsoft] (422,-18) rectangle ++(86,36);
+      \begin{scope}[shift={(192,0)}]
+        \lbwords{n}{0}{The/64/86, quick/80/86, brown/84/0}
+      \end{scope}
+      \node[lb text, font=\sffamily\kkbfontsize{20/1.2}, anchor=west] at (616,0) {construct は次の行へ};
+      \node[lb math, anchor=base west] at (192,-52) {$b = 60$};
+      \node[big, anchor=base west] at (336,-52) {$d = (10+60)^2 = \mathbf{4900}$};
+    \end{scope}
+  \end{tikzpicture}
+  \kkbvgap
+  {\sffamily\bfseries\color{clay}$\rightarrow$ ハイフンで切るほうが安い\par}
+\end{frame}

@@ -1,0 +1,1184 @@
+%% kkbeamer-look-ivory.sty — Anthropic のサイト・動画の見た目に寄せた一揃え（作例）
+%%
+%% \kkbeamersetup{look=ivory} で読む（プリアンブル専用）。中身は kkbeamer の設定と beamer の
+%% テンプレートだけなので、後から \kkbeamersetup や \setbeamertemplate で上書きできる。
+%% 値は anthropic.com・claude.com の画面（computed style と CSS）と、公式の X・動画から測った。
+%% Anthropic の公式のものではない（非公式の作例）。ロゴやマークは使っていない。
+%%
+%%   色     アイボリーの地 #FAF9F5、墨 #141413、罫線 1px #DEDCD1、カード #F5F4ED、
+%%          ピル #E8E6DC、表の注目列 #EBC9B7。ブランドの色見本は名前で呼べる（clay、sky …）
+%%          強調は2色: accent（clay。字は accentstrong、面は accentsoft）と、対比の info（sky。字は
+%%          infostrong、面は infosoft）。paper / paperink は黒地でも白い紙とその字、onaccent は clay の地の字
+%%   書体   Anthropic Sans / Serif / Mono は非公開なので近いものに置き換える
+%%            Sans  Instrument Sans（字幅を 1.06 倍。参照の字幅に合わせた）
+%%            Serif Heuristica（字幅・x ハイト・楔形のセリフが近い）
+%%            Mono  JetBrains Mono（サイトのコードでも使われている）
+%%            和文  明朝主体。Serif の和文は原ノ味明朝（= Noto Serif JP。本文 Regular、見出し Medium）、Sans と Mono の和文は Noto Sans JP（太字は Medium）
+%%            本文・箱の文章・副題・図の説明は本文の役割（font/text、既定 serif）に従う。
+%%            チップ・ボタン・表・グラフ・メタ情報・アプリの窓は Sans のまま。ゴシック主体に戻すなら
+%%            \kkbeamersetup{font={text=sans}}（必要なら serif={ja=NotoSansJP} も）
+%%            数式  Latin Modern Math（TeX 本来の Computer Modern）
+%%   見出し（スタイル名）
+%%            ivory      記事ページの章ナビ（罫線 + 等幅の番号 + 章名、今の章に印）+ セリフの見出し
+%%            ivory-sans 記事タイトル（サンセリフ、和文は Noto Sans JP Regular）+ 右に罫線付きのメタ情報（meta=）
+%%            ivory-bar  一覧ページの帯（罫線で挟んだ太字のラベル、右に meta=）+ セリフの見出し
+%%            ivory-title 章ナビを省いたセリフの見出し（図の多いページ）
+%%            lede       トップの大きな宣言文。\lead{…} の部分だけサンセリフ（和文は Noto Sans JP Regular）
+%%            statement  発表扉（黒地・中央・地平線・字間を広げた大文字の小見出し）
+%%          見出しが1行に収まらなければ字を一段下げる（\kkbeamersetup{ivory={title-size=auto|<数>}}）。
+%%          章ナビ（見出しの上の行）は短い題 \section[短い題]{…}、章の扉は長い題を出す
+%%   箱     card（発表カード）/ tile（一覧の記事）/ step（番号付きの3列）/ callout / aside /
+%%          quotebox（推薦文）/ blockquote / panel（図の枠）/ datacard（表のカード）/
+%%          codeblock（ファイル名付きのコード）/ terminal（Claude Code の窓）/ window（アプリの窓）/
+%%          bubble・reply（会話）
+%%   行内   \chip \code \badge \button[primary] \marker \kkbpill、\kkbmeta{分類}{日付}、\kkbrow{左}{右}、
+%%          \prompt{…}（ターミナルの入力行）
+%%   その他 \kkblabelbar{左}[右]、\kkbcaption{番号}{題}{説明}、\kkbagenda{項目, …}、表 kkbtable / kkbdata、
+%%          \kkbstages{今}{項目, …}（段階の表示）、kkbbars（比較の横棒）、kkb chart（グラフ）、
+%%          フッター（短いタイトルと「07 / 24」）、箇条書き、表紙、章の扉 \kkbsectionart、
+%%          写真のページ kkbphotopage（full / split / band / center）と \kkbcoverimage
+%%   空き   \kkbvgap[n]（前の段落との間を n × 24。行送りの補いを足さない）
+%%
+%% ロゴ・Claude のマーク・Anthropic の書体と写真は使っていない。
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{kkbeamer-look-ivory}[2026/12/17 v0.3.0 kkbeamer look: ivory]
+
+\RequirePackage{tabularray}
+\RequirePackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{calc,positioning,fit,arrows.meta}
+
+
+%% 色・書体・形（角丸・罫線・面の使い分け）はサイトの CSS の値をそのまま使う。
+%% 文字の大きさ・情報量・灰色の使い方・余白はスライドの基準で決め直す（遠目で読める大きさ、
+%% 灰色の二次ラベルを控える、余白は刻みをそろえる、上下の空きを釣り合わせる）。
+%%   文字   本文 24、補助の文字 20、表 18、キャプション 18、ページ番号 14（単位。用紙幅 960 単位）
+%%   余白   \kkbgap（24）を基本の刻みにする。箱と箱、箱と文章、並べた箱の間はすべて \kkbgap
+%%   縦位置 本文は見出しとフッターの間で上下の空きを 1 : 1 にする（geometry/valign=middle）
+
+%% ---------------------------------------------------------------------------
+%% 色
+%% ---------------------------------------------------------------------------
+\kkbNewColorPalette{ivory}{
+  %% ブランドの色見本（anthropic.com の --swatch--*）。白地・黒地で同じ値
+  slatedark = 141413, slatemedium = 3D3D3A, slatelight = 5E5D59,
+  clouddark = 87867F, cloudmedium = B0AEA5, cloudlight = D1CFC5,
+  ivorylight = FAF9F5, ivorymedium = F0EEE6, ivorydark = E8E6DC,
+  clay = D97757, claydeep = C6613F, kraft = D4A27F, manilla = EBDBBC, oat = E3DACC,
+  peach = EBC9B7, olive = 788C5D, sky = 6A9BCC, plum = 827DBD, fig = C46686,
+  mineral = 629987, heather = CBCADB, cactus = BCD1CA, matcha = CED6BF,
+  orchid = E5CADA, coral = EBCECE, poppy = DE6262, pencil = F0AC54,
+  %% 講演の表紙の地（Code w/ Claude 2026 の題字カードは cactus か heather を全面に塗る）
+  coverbg = BCD1CA,
+  %% 発表扉（Opus の扉の地 #0D0C0B と文字 #F2EDE4）と地平線の色。どちらの地でも同じ
+  herobg = 0D0C0B, herofg = F2EDE4,
+  horizonsky = 0B1220, horizonblue = 2E5584, horizonpale = 7FA3CC,
+  horizonglow = E2662C, horizonlimb = FBE3C4, horizonground = 110E0D,
+  %% アプリの窓（claude.com の AppShell、明るい版）
+  appbg = FFFFFF, appside = FBFBF9, appline = E6E6E6, appdot = D4D4D4,
+  appink = 0B0B0B, appbody = 52514E, appmuted = 898781,
+  %% 語の強調のマーカー（動画の黄色い塗り）。字はどちらの地でも墨
+  marker = FBDB63, markerink = 141413,
+  %% clay の地に載せる字（kkb fig hero など）。白い字は clay の上で 3:1 に届かないので、どちらの地でも墨
+  onaccent = 141413,
+  %% 紙（図の中のページ・パッチなど、黒地でも白く描く物）と、その上の字
+  paperink = 141413,
+  light = {
+    ink = 141413, surface = FAF9F5, panel = F5F4ED, line = DEDCD1, linestrong = C2C0B6,
+    body = 30302E, muted = 5E5D59, caption = 87867F, chip = E8E6DC, raised = FFFFFF,
+    paper = FFFFFF,
+    %% accentstrong は字に使う clay。公式の #C6613F（clay-interactive。送信ボタンの地）に墨を 1 割ほど
+    %% 混ぜて暗くした（地の上で 4.5:1、accentsoft の上でも 3:1 を超える。#C6613F のままでは 3.9:1 と 2.6:1）
+    accent = D97757, accentstrong = B3583A, accentsoft = EBC9B7,
+    %% info は 2つ目の強調色（clay と対比する青）。線と面は info（sky）、字は infostrong
+    %% （サイトのコードの関数の色 #3766A3。地の上で 5.5:1、infosoft の上で 4.6:1）
+    info = 6A9BCC, infostrong = 3766A3, infosoft = DCE6F0,
+    alert = C6613F, alertsoft = F5E1D8,
+    highlight = F0AC54, highlightsoft = EBDBBC,
+    %% コード: codeblock は明るい枠、terminal は暗い窓（白地でも黒地でも同じ）
+    codeink = 4D4D4C, codekeyword = 7A4A9A, codefunction = 3766A3,
+    termbg = 141413, termband = 30302E, termrule = 262624, termfg = FAF9F5, termtext = B0AEA5,
+    termdot = 87867F, codeprompt = clay,
+    %% ベンチマーク表（X の発表画像、2026年前半の世代）: 主役が勝ったセルは ivory に clay 25%（#F3D8CD）、
+    %% 競合が勝ったセルは #F0EEE6
+    benchwin = clay!25!surface, benchrival = F0EEE6,
+    %% 図と線グラフ（X の発表画像と anthropic.com の記事の図）
+    figline = 9C9A92, figbox = FFFFFF, chartaxis = C2C0B6, chartgrid = DEDCD1,
+    chartorange = EB6834, chartblue = 4A90E2, chartgray = 9C9A93,
+  },
+  dark = {
+    ink = FAF9F5, surface = 141413, panel = 1F1E1D, line = 3D3D3A, linestrong = 5E5D59,
+    body = E8E6DC, muted = B0AEA5, caption = 87867F, chip = 30302E, raised = 262624,
+    paper = FAF9F5,
+    accent = D97757, accentstrong = EBC9B7, accentsoft = 4A2F24,
+    infostrong = 9DBCE6, infosoft = 1E2A36, alertsoft = 3A2620, highlightsoft = 3A3324,
+    codeink = D1CFC5, codekeyword = C9A7E0, codefunction = 9DBCE6,
+    termbg = 0D0C0B, termband = 262624, termrule = 1F1E1D,
+    benchwin = clay!32!surface, benchrival = 262624,
+    figbox = 1F1E1D, chartaxis = 5E5D59, chartgrid = 3D3D3A,
+  },
+}
+
+%% ---------------------------------------------------------------------------
+%% 寸法・書体
+%% ---------------------------------------------------------------------------
+\kkbeamersetup{
+  geometry = { margin = 72, head = 48, foot = 56, title-gap = 40, valign = middle },
+  font = {
+    preset = none,
+    sans  = { latin = InstrumentSans,
+              latin-options = { Extension = .otf, UprightFont = *-Regular, BoldFont = *-SemiBold,
+                                ItalicFont = *-Italic, BoldItalicFont = *-SemiBoldItalic,
+                                FakeStretch = 1.06 },
+              %% 和文の太字は Medium（Bold は欧文の SemiBold より重く見える）
+              ja = NotoSansJP, ja-options = { Extension = .otf, UprightFont = *-Regular, BoldFont = *-Medium },
+              weights = { medium = { latin = *-Medium, ja = *-Medium },
+                          heavy  = { latin = *-Bold,   ja = *-Bold },
+                          %% 大きな見出しのゴシック: 和文は公式の普段の太さ（Noto Sans JP Regular。claude.com/ja の本文、
+                          %% 展示のカード、登壇者カード）。欧文も Regular（Medium だと数字だけ太く見えた）
+                          lead   = { latin = *-Regular, ja = *-Regular } } },
+    serif = { latin = Heuristica,
+              latin-options = { Extension = .otf, UprightFont = *-Regular, BoldFont = *-Bold,
+                                ItalicFont = *-Italic, BoldItalicFont = *-BoldItalic },
+              %% 和文は明朝（原ノ味明朝 = Noto Serif JP。Anthropic Serif と線の太さの比が同じ 0.48）
+              ja = HaranoAjiMincho, ja-options = { Extension = .otf, UprightFont = *-Regular, BoldFont = *-SemiBold },
+              weights = { medium = { latin = *-Regular, ja = *-Medium } } },
+    mono  = { latin = JetBrainsMono,
+              latin-options = { Extension = .otf, UprightFont = *-Regular, BoldFont = *-Bold },
+              ja = NotoSansJP, ja-options = { Extension = .otf, UprightFont = *-Regular, BoldFont = *-Bold } },
+    text  = serif,
+    math  = latinmodern-math.otf,
+    size  = 24,
+    leading = 1.55,
+  },
+  color = { palette = ivory },
+}
+
+%% サンセリフで始める見出しの型（「\lead{Auto mode:} a safer way …」）
+\newcommand\lead[1]{{\sffamily\kkbweight{lead}#1}}
+%% 字間を広げた大文字（扉の日付は .12em）
+\newcommand\kkbcaps[2][12]{{\addfontfeatures{LetterSpace=#1}\MakeUppercase{#2}}}
+%% 2桁の番号
+\newcommand\kkbtwodigits[1]{\ifnum#1<10 0\fi\number#1}
+%% 余白の刻み。オブジェクトの間はこれだけを使う
+\newlength\kkbgap
+\AtBeginDocument{\setlength\kkbgap{24\kkbunit}}
+%% \kkbvgap[<倍>]  段落を終えて \kkbgap の倍数だけ縦にあける（既定 1 倍）。
+%%   行送りの補い（\baselineskip の残りや \lineskip）を足さないので、前の物の下端（最後の行なら
+%%   ベースラインの下の深さ）から次の物の上端までがちょうど刻みになる。図や表の後でも同じ
+%%   （\vspace{\kkbgap} だけだと、次の行との間に \lineskip などが足されて 28〜41 になる）
+\newcommand\kkbvgap[1][1]{\par\nointerlineskip\vspace{#1\kkbgap}}
+
+%% ---------------------------------------------------------------------------
+%% 見出し
+%% ---------------------------------------------------------------------------
+%% 章ナビ（記事ページの目次の行を横に並べたもの）。今の章は墨、ほかは灰色。
+%% 今の章の上に、罫線に重ねて太さ 2 の短い線（目次の「今いる章」の印）を置く
+\makeatletter
+\newcommand\kkbivorynav{%
+  \begingroup
+  \def\slideentry##1##2##3##4##5##6{}%
+  \def\sectionentry##1##2##3##4##5{%
+    \ifnum##5=\c@part
+      \kkbivory@navitem{\ifnum\c@section=##1 1\else 0\fi}{{\ttfamily\kkbtwodigits{##1}}\hspace{10\kkbunit}##2}%
+      \hspace{36\kkbunit}%
+    \fi}%
+  \strut\dohead\unskip
+  \endgroup}
+\makeatother
+%% 章の名前は beamer の慣習どおり、見出しの上（章ナビ）には短い題を、章の扉には長い題を出す。
+%%   \section[短い題]{長い題}（[…] を省けば両方とも {…}）
+%% 帯の行: 左に太字の章名（短い題）、右端に meta（本文の幅いっぱい）
+\newcommand\kkbivorybar{\hbox to\textwidth{\strut\insertsectionhead\hfil
+  \kkbheadingifmeta{{\mdseries\color{body}\kkbheadingmeta}}{}}}
+%% 項目の並びの1つ: \kkbivory@navitem{<1 なら今の項目>}{<中身>}。今の項目は墨で、上に太さ 2 の短い線
+%% （罫線に重ねる印）を置く。ほかは灰色
+\makeatletter
+\newcommand\kkbivory@navitem[2]{%
+  \ifnum#1=\@ne
+    {\color{ink}\rlap{\smash{\raisebox{\dimexpr\ht\strutbox+11.5\kkbunit}{\rule{24\kkbunit}{2\kkbunit}}}}#2}%
+  \else
+    {\color{muted}#2}%
+  \fi}
+\makeatother
+%% 段階の表示（章ナビと同じ見た目の、項目の並びと今の項目の印）: \kkbstages{<今の番号>}{<項目>, <項目>, …}
+%%   見出しの小見出しの行に置く: \begin{frame}[kkb={heading/eyebrow=\kkbstages{2}{振り分け, 重ねる, 答え合わせ}}]{…}
+%%   項目の間は 36。項目に , を含むときは { } で囲む。今の番号を 0 にすれば全部灰色
+\ExplSyntaxOn
+\int_new:N \l__kkbivory_stage_int
+\NewDocumentCommand \kkbstages { m m }
+  {
+    \strut
+    \int_zero:N \l__kkbivory_stage_int
+    \clist_map_inline:nn {#2}
+      {
+        \int_incr:N \l__kkbivory_stage_int
+        \int_compare:nNnF { \l__kkbivory_stage_int } = { 1 } { \hspace { 36 \kkbunit } }
+        \use:c { kkbivory@navitem }
+          { \int_compare:nNnTF { \l__kkbivory_stage_int } = {#1} { 1 } { 0 } } {##1}
+      }
+  }
+\ExplSyntaxOff
+%% 今の章だけ（番号 + 章名の短い題）
+\newcommand\kkbivoryeyebrow{%
+  \ifnum\value{section}>0 \strut
+    \rlap{\smash{\raisebox{\dimexpr\ht\strutbox+11.5\kkbunit}{\rule{24\kkbunit}{2\kkbunit}}}}%
+    {\ttfamily\kkbsectionnumber}\hspace{12\kkbunit}\insertsectionhead\fi}
+
+%% navrule  小見出しの行の上に、本文の幅いっぱいの罫線（目次の行の border-top）
+\kkbNewHeadingDecoration{navrule}[behind]{%
+  \kkbheadingifeyebrow{%
+    \draw[line, line width=1\kkbunit]
+      ([yshift=12\kkbunit]eyebrow.north -| heading.west) -- ([yshift=12\kkbunit]eyebrow.north -| heading.east);}{}}
+%% labelbar 小見出しを上下の罫線で挟む（/news の「Latest news … 日付」の帯）。
+%%          右端の日付は小見出しの行に \kkbivorybar で入れるので、行の高さがそろう
+\kkbNewHeadingDecoration{labelbar}{%
+  \kkbheadingifeyebrow{%
+    \draw[line, line width=1\kkbunit]
+      ([yshift=16\kkbunit]eyebrow.north -| heading.west) -- ([yshift=16\kkbunit]eyebrow.north -| heading.east)
+      ([yshift=-16\kkbunit]eyebrow.south -| heading.west) -- ([yshift=-16\kkbunit]eyebrow.south -| heading.east);
+}{}}
+%% metalist 見出しの右に、罫線付きのメタ情報（記事ページの Published / Category の欄）
+\kkbNewHeadingDecoration{metalist}{%
+  \kkbheadingifmeta{\node[anchor=north east, inner sep=0pt, text width=250\kkbunit,
+      font={\sffamily\kkbfontsize{18}[1.4]}] at (title.north -| heading.east) {\kkbheadingmeta};}{}}
+%% horizon  用紙の下に大きな弧（軌道から見た地平線）。空の青、縁の光、黒い地面
+\newcommand\kkbivoryhorizon[2]{% #1 弧の頂点の y（用紙の下端から上へ）、#2 半径
+  \begin{scope}
+    \clip (page.south west) rectangle (page.north east);
+    \shade[top color=horizonsky, bottom color=horizonpale, middle color=horizonblue]
+      (page.north west) rectangle ([yshift=#1]page.south east);
+    \coordinate (kkb horizon) at ([yshift=#1-#2]page.south);
+    \foreach \i in {1,...,22}{%
+      \pgfmathsetmacro\kkbivoryop{0.55*(1-\i/23)^2.2}%
+      \draw[horizonglow, line width=2.4\kkbunit, opacity=\kkbivoryop]
+        (kkb horizon) circle ({#2+(\i-.5)*2.4\kkbunit});}
+    \fill[horizonground] (kkb horizon) circle (#2);
+    \draw[horizonlimb, line width=1.4\kkbunit, opacity=.9] (kkb horizon) circle (#2);
+  \end{scope}}
+\kkbNewHeadingDecoration{horizon}[behind]{\kkbivoryhorizon{150\kkbunit}{2400\kkbunit}}
+\kkbNewHeadingDecoration{horizon-low}[behind]{\kkbivoryhorizon{64\kkbunit}{2400\kkbunit}}
+
+%% 見出しの字の大きさ: \kkbeamersetup{ivory={title-size=auto}}（既定）か <数>。フレームごとに kkb={ivory/title-size=36}
+%%   auto: 型の大きさ（ivory・ivory-bar・ivory-title は 44、ivory-sans は 46）で 1 行に収まらなければ一段下げる
+%%         （36、ivory-sans は 38）。それでも収まらなければ max-lines の警告が出る
+%%   <数>: いつもその大きさ（行送りの倍率は型のまま）
+\makeatletter
+\ExplSyntaxOn
+\tl_new:N \l__kkbivory_title_size_tl
+\tl_set:Nn \l__kkbivory_title_size_tl { auto }
+\kkbeamer_register_state:N \l__kkbivory_title_size_tl
+\keys_define:nn { kkbeamer } { ivory .code:n = \keys_set:nn { kkbeamer / ivory } {#1} }
+\keys_define:nn { kkbeamer / ivory }
+  { title-size .tl_set:N = \l__kkbivory_title_size_tl }
+%% \kkbivory@titlesize{<型の大きさ>}{<一段下>}{<行送りの倍率>}（見出しの title-font の最後に書く。
+%% 見出しの欄の幅は \linewidth、題は \insertframetitle）
+\cs_new_protected:Npn \kkbivory@titlesize #1#2#3
+  {
+    \str_if_eq:VnTF \l__kkbivory_title_size_tl { auto }
+      {
+        \kkbfontsize {#1} [#3]
+        \kkbivory@countlines { \linewidth } { \kkbphrasebreak } { \insertframetitle }
+        \int_compare:nNnT { \kkbivory@lines } > { 1 } { \kkbfontsize {#2} [#3] }
+      }
+      { \exp_args:NV \kkbfontsize \l__kkbivory_title_size_tl [#3] }
+  }
+\ExplSyntaxOff
+\makeatother
+\kkbNewHeadingLayout{statement}{align=center, valign=center, height=360, eyebrow-gap=30}
+%% 見出しの型（title-font の \kkbivory@titlesize のために @ を字として読む）
+\makeatletter
+%% ivory: 章ナビ + セリフの見出し（発表記事の h2 は本文の 1.88 倍の Serif 400）
+\kkbNewHeadingStyle{ivory}{
+  layout = left, eyebrow = \kkbivoryeyebrow, decorations = {navrule}, max-lines = 1,
+  eyebrow-gap = 32, subtitle-gap = 14,
+  title-font = \rmfamily\kkbweight{medium}\addfontfeatures{LetterSpace=-1}\kkbivory@titlesize{44}{36}{1.2}, title-color = ink,
+  eyebrow-font = \sffamily\kkbfontsize{17}[1.3], eyebrow-color = ink,
+  subtitle-font = \normalfont\kkbfontsize{22}[1.45], subtitle-color = body,
+}
+%% ivory-sans: 記事タイトル（Sans 700、本文の 2.1 倍、行送り 1.14）+ 右のメタ情報。
+%%             メタ情報は飾りなので見出しの高さに入らない。2行分の高さ（104）を見出しに確保する
+%%             （3行以上なら heading/height を足す）
+\kkbNewHeadingStyle{ivory-sans}{
+  layout = left, eyebrow = {}, decorations = {metalist}, padding = {right=290}, height = 104, max-lines = 1,
+  subtitle-gap = 18,
+  title-font = \sffamily\kkbweight{lead}\kkbivory@titlesize{46}{38}{1.14}, title-color = ink,
+  subtitle-font = \rmfamily\kkbfontsize{26}[1.4], subtitle-color = ink,
+}
+%% ivory-bar: 一覧ページの帯 + セリフの見出し
+\kkbNewHeadingStyle{ivory-bar}{
+  layout = left, eyebrow = \kkbivorybar, decorations = {labelbar}, meta = {}, max-lines = 1,
+  eyebrow-gap = 50, subtitle-gap = 14,
+  title-font = \rmfamily\kkbweight{medium}\addfontfeatures{LetterSpace=-1}\kkbivory@titlesize{44}{36}{1.2}, title-color = ink,
+  eyebrow-font = \sffamily\bfseries\kkbfontsize{17}[1.3], eyebrow-color = ink,
+  subtitle-font = \normalfont\kkbfontsize{22}[1.45], subtitle-color = body,
+}
+%% ivory-title: 章ナビ（小見出しの行と罫線）を省いたセリフの見出し。図の多いページで本文の高さを
+%%              約 60 単位広く使う。題の大きさと副題は ivory と同じ。
+%%              ivory のまま小見出しだけ消すなら kkb={heading/eyebrow={}}（罫線も消える）
+\kkbNewHeadingStyle{ivory-title}{
+  layout = left, eyebrow = {}, decorations = {}, max-lines = 1, subtitle-gap = 14,
+  title-font = \rmfamily\kkbweight{medium}\addfontfeatures{LetterSpace=-1}\kkbivory@titlesize{44}{36}{1.2}, title-color = ink,
+  subtitle-font = \normalfont\kkbfontsize{22}[1.45], subtitle-color = body,
+}
+\makeatother
+%% lede: トップの宣言文（Sans 600 の導入 + Serif 400 の続き、字間 -0.01em）
+\kkbNewHeadingStyle{lede}{
+  layout = left, eyebrow = {}, decorations = {}, padding = {top=24, right=120}, max-lines = 2,
+  title-font = \rmfamily\kkbweight{medium}\addfontfeatures{LetterSpace=-1}\kkbfontsize{56}[1.22], title-color = ink,
+  subtitle-font = \normalfont\kkbfontsize{24}[1.45], subtitle-color = body,
+}
+%% statement: 発表扉。字間 .12em の大文字の小見出し、大きなセリフ、地平線
+\kkbNewHeadingStyle{statement}{
+  layout = statement, eyebrow = {}, decorations = {horizon}, max-lines = 2,
+  title-font = \rmfamily\kkbweight{medium}\addfontfeatures{LetterSpace=-1}\kkbfontsize{62}[1.15], title-color = herofg,
+  eyebrow-font = \sffamily\kkbweight{medium}\kkbfontsize{17}[1], eyebrow-color = herofg,
+  subtitle-font = \normalfont\kkbfontsize{24}[1.45], subtitle-color = herofg,
+}
+\kkbeamersetup{heading/style=ivory}
+
+%% ---------------------------------------------------------------------------
+%% beamer の色・フッター・箇条書き・表紙
+%% ---------------------------------------------------------------------------
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{structure}{fg=ink}
+\setbeamercolor{alerted text}{fg=accentstrong}
+
+\makeatletter
+%% columns の列を本文の幅にそろえる（beamer のクラスオプション onlytextwidth と同じ）。
+%% 既定のままだと列の左端が本文の左端より外へ出て、揃えがずれる
+\beamer@onlytextwidthtrue
+%% フッター: 右に「07 / 24」だけ（等幅。一覧の送り表示の型）。二次ラベルを増やさないため短いタイトルは出さない
+\setbeamertemplate{footline}{%
+  \vbox to \kkbeamer@footdim{\vfil
+    \hbox to \paperwidth{\hskip\beamer@leftmargin
+      \hfil
+      {\ttfamily\kkbfontsize{14}\color{muted}\kkbtwodigits{\insertframenumber}\,/\,\kkbtwodigits{\inserttotalframenumber}}%
+      \hskip\beamer@rightmargin}%
+    \vskip 26\kkbunit}}
+
+%% 箇条書き: 項目間 8px、字下げ 1.5em、外側の丸
+\setbeamertemplate{itemize item}{\raisebox{.32ex}{\tikz\fill[ink] (0,0) circle (3\kkbunit);}}
+\setbeamertemplate{itemize subitem}{\raisebox{.45ex}{\color{muted}\rule{8\kkbunit}{1\kkbunit}}}
+\setbeamertemplate{enumerate item}{{\ttfamily\color{muted}\kkbtwodigits{\insertenumlabel}}}
+\setbeamertemplate{itemize/enumerate body begin}{\setlength\itemsep{14\kkbunit}}
+
+%% 題の大きさを行数に合わせる: \kkbivory@fit{<幅>}{<行数の上限>}{<大きさの並び>}{<書体>}{<中身>}
+%%   並びの大きさを順に試し、上限の行数に収まる最初の大きさを \kkbivory@fitsize に入れる（どれも収まらなければ
+%%   最後の大きさ。そのときの行数は \kkbivory@lines）。<書体> の中では試す大きさを \kkbivory@size で参照する
+%%   （\kkbfontsize は値を展開しないので \expandafter\kkbfontsize\expandafter{\kkbivory@size} と書く）。
+%%   測る段落は TikZ の align=flush left と同じ \raggedright で組む
+\newcount\kkbivory@lines
+\newcommand\kkbivory@countlines[3]{%
+  \setbox\z@\vbox{\hsize=#1\relax\linewidth\hsize\parindent\z@\raggedright#2\noindent#3\par
+    \global\kkbivory@lines\prevgraf}}
+\newcommand\kkbivory@fit[5]{%
+  \let\kkbivory@fitsize\relax
+  \@for\kkbivory@size:=#3\do{%
+    \let\kkbivory@lastsize\kkbivory@size
+    \ifx\kkbivory@fitsize\relax
+      \kkbivory@countlines{#1}{#4}{#5}%
+      \ifnum\kkbivory@lines>#2 \else\let\kkbivory@fitsize\kkbivory@size\fi
+    \fi}%
+  \ifx\kkbivory@fitsize\relax\let\kkbivory@fitsize\kkbivory@lastsize\fi}
+%% 欧文の語の途中で切らない（ハイフンを入れない）
+\newcommand\kkbivory@nohyphen{\hyphenpenalty\@M\exhyphenpenalty\@M}
+\ExplSyntaxOn
+%% 単位の数か寸法を寸法の文字列に（\kkbivory@todim\cs{<値>}）
+\cs_new_protected:Npn \kkbivory@todim #1#2
+  { \kkbeamer_to_dim:Ne \l_tmpa_dim {#2} \tl_set:Ne #1 { \dim_use:N \l_tmpa_dim } }
+\ExplSyntaxOff
+%% 全面に描く型（表紙の hero・talk、章の扉）の外側:
+%%   \kkbivory@fullpage{<TikZ の中身（原点は用紙の左上、y は下へ負）>}
+%%   [plain] のフレームの本文は \vbox to\textheight で、中身の上に frametopskip、下に framebottomskip が入る。
+%%   用紙の高さの絵をそのまま置くと、縦位置で伸びる空きが変わる（valign=middle の下の空きは
+%%   title-gap − foot で負になり、伸びた分の半分だけ絵が下がる。#24）。そこで絵の外枠（bounding box）を
+%%   「用紙の高さ − 上の空き − 下の空き（どれも自然長）」にし、本文の自然長を本文の箱の高さに
+%%   ちょうど合わせる。空きが伸び縮みしないので、[t]・[c]・[b]・valign=middle のどれでも原点が
+%%   用紙の上端に来る（外枠の上端は原点から上の空きの分だけ下）。外枠を絵そのものの寸法にするのは、
+%%   本文を墨で測る置き方でも絵の箱全体が墨として数えられ、空きが残らないようにするため
+\newcommand\kkbivory@fullpage[1]{%
+  \edef\kkbivory@fulltop{\the\dimexpr\beamer@frametopskip\relax}%
+  \edef\kkbivory@fullbottom{\the\dimexpr\paperheight-\beamer@framebottomskip\relax}%
+  \par\nointerlineskip
+  \hbox{\hskip-\beamer@leftmargin
+    \begin{tikzpicture}
+      \useasboundingbox (0pt,-\kkbivory@fulltop) rectangle (\paperwidth,-\kkbivory@fullbottom);
+      #1
+    \end{tikzpicture}}}
+%% 表紙は2つの型。\begin{frame}[plain]\titlepage\end{frame} で使い、\setbeamertemplate{title page}[<型>] で選ぶ
+%% hero（既定）: 発表扉。黒地に地平線、中央に字間を広げた日付、大きなセリフのタイトル、副題、
+%%               下に発表者と会の名前
+\defbeamertemplate*{title page}{hero}{%
+  \kkbivory@fullpage{%
+    \node[inner sep=0pt, minimum width=\paperwidth, minimum height=\paperheight, anchor=north west]
+      (page) at (0pt,0pt) {};
+    \kkbivoryhorizon{120\kkbunit}{2400\kkbunit}
+    \node[anchor=south, inner sep=0pt, text=herofg, font={\sffamily\kkbweight{medium}\kkbfontsize{17}[1]}]
+      (kkb date) at ($(page.north)+(0,-150\kkbunit)$) {\kkbcaps{\insertdate}};
+    \node[anchor=north, inner sep=0pt, text width=780\kkbunit, align=center, text=herofg,
+          font={\rmfamily\kkbweight{medium}\addfontfeatures{LetterSpace=-1}\kkbfontsize{62}[1.1]}]
+      (kkb title) at ([yshift=-30\kkbunit]kkb date.south) {\inserttitle};
+    \node[anchor=north, inner sep=0pt, text width=640\kkbunit, align=center, text=herofg,
+          font={\normalfont\kkbfontsize{24}[1.4]}]
+      at ([yshift=-24\kkbunit]kkb title.south) {\insertsubtitle};
+    \node[anchor=south, inner sep=0pt, align=center, text=herofg,
+          font={\ttfamily\kkbfontsize{18}[1.5]}]
+      at ($(page.south)+(0,40\kkbunit)$) {\insertauthor\ifx\insertinstitute\@empty\else\quad/\quad\insertinstitute\fi};
+  }}
+%% talk: 講演の表紙（Code w/ Claude 2026 の題字カードの組み方）。地は coverbg を全面に塗り、
+%%       左上に会の名前（\institute、Mono）、左に大きなセリフの題（左寄せ、上下の中央）、
+%%       左下に発表者（Serif）と日付（Mono）、右に \titlegraphic の絵（上下の中央、右余白にそろえる）。
+%%       題の幅は絵の幅から決まる。題は2行まで（1行 7字ほど）に収める
+\newsavebox\kkbivory@graphicbox
+\defbeamertemplate{title page}{talk}{%
+  \sbox\kkbivory@graphicbox{\inserttitlegraphic}%
+  \kkbivory@fullpage{%
+    \fill[coverbg] (0pt,0pt) rectangle (\paperwidth,-\paperheight);
+    \node[anchor=north west, inner sep=0pt, text=ink, font={\ttfamily\kkbfontsize{18}[1.2]}]
+      at (\beamer@leftmargin,-48\kkbunit) {\insertinstitute};
+    \node[anchor=west, inner sep=0pt, text=ink, align=left,
+          text width=\dimexpr\paperwidth-\beamer@leftmargin-\beamer@rightmargin-\wd\kkbivory@graphicbox-48\kkbunit\relax,
+          font={\rmfamily\kkbweight{medium}\kkbphrasebreak\kkbivory@nohyphen\kkbfontsize{68}[1.12]}]
+      at (\beamer@leftmargin,-.5\paperheight) {\inserttitle
+        \ifx\insertsubtitle\@empty\else\par\vspace{24\kkbunit}{\normalfont\kkbfontsize{24}[1.45]\insertsubtitle}\fi};
+    \node[anchor=south west, inner sep=0pt, text=ink, font={\ttfamily\kkbfontsize{18}[1.2]}]
+      (kkb date) at (\beamer@leftmargin,-\paperheight+48\kkbunit) {\insertdate};
+    \node[anchor=south west, inner sep=0pt, text=ink, font={\rmfamily\kkbfontsize{26}[1.2]}]
+      at ([yshift=12\kkbunit]kkb date.north west) {\insertauthor};
+    \node[anchor=east, inner sep=0pt] at (\paperwidth-\beamer@rightmargin,-.5\paperheight)
+      {\usebox\kkbivory@graphicbox};
+  }}
+
+%% 章の扉（beamer の section page。\begin{frame}[plain]\sectionpage\end{frame}）: 左上に章の番号（Mono）と
+%% 章の題（大きなセリフ。\section[短い題]{長い題} の長い題）、右に色の正方形に入れた挿絵
+%% （講座の動画の「色の正方形の挿絵」の組み方）。番号は正方形の上端（用紙の上端から 96）にそろえ、
+%% 題はかたまりの中心を正方形の中心（= 用紙の上下の中央）に置く。挿絵がなくても同じ位置に置く。
+%% 挿絵は \kkbsectionart[<地の色>]{<画像>} で次の章の扉に付ける（既定の色 heather）。付けなければ文字だけ。
+%% [ ] にはキーも書ける: \kkbsectionart[color=sky, title={扉だけの題}]{<画像>}
+%%   color = <色名>   挿絵の地の色
+%%   title = <文字>   扉に出す題（長い題の代わり。次の扉1枚だけに効く）
+%%   title-width = <数> 題の幅（単位の数か寸法。既定は挿絵の左 48 まで、挿絵がなければ本文の幅）
+%% 表紙と扉の題は、見出しと同じく和文を文節の切れ目でだけ折り返し、欧文の語の途中では切らない
+%% （ハイフンを入れない）。扉の題は 2 行に収まるまで字を 64 → 56 → 48 と下げる
+\pgfkeys{
+  /kkbivory/door/.is family,
+  /kkbivory/door/color/.code = {\gdef\kkbivory@doorcolor{#1}},
+  /kkbivory/door/title/.code = {\gdef\kkbivory@doortitle{#1}},
+  /kkbivory/door/title-width/.code = {\gdef\kkbivory@doorwidth{#1}},
+}
+\newcommand\kkbsectionart[2][]{%
+  \gdef\kkbivory@doorcolor{heather}\gdef\kkbivory@doortitle{}\gdef\kkbivory@doorwidth{}%
+  \in@{=}{#1}%
+  \ifin@\pgfkeys{/kkbivory/door/.cd, #1}%
+  \else\if\relax\detokenize{#1}\relax\else\gdef\kkbivory@doorcolor{#1}\fi\fi
+  \gdef\kkbivory@doorart{#2}}
+\kkbsectionart{}
+\setbeamertemplate{section page}{%
+  \pgfmathsetlengthmacro\kkbivory@side{\paperheight-192\kkbunit}%
+  \pgfmathsetlengthmacro\kkbivory@art{.74*\kkbivory@side}%
+  \ifx\kkbivory@doortitle\@empty\def\kkbivory@doortext{\insertsection}\else\let\kkbivory@doortext\kkbivory@doortitle\fi
+  \ifx\kkbivory@doorwidth\@empty
+    \ifx\kkbivory@doorart\@empty
+      \edef\kkbivory@doorwd{\the\dimexpr\paperwidth-\beamer@leftmargin-\beamer@rightmargin\relax}%
+    \else
+      \edef\kkbivory@doorwd{\the\dimexpr\paperwidth-\beamer@leftmargin-\beamer@rightmargin-\kkbivory@side-48\kkbunit\relax}%
+    \fi
+  \else\kkbivory@todim\kkbivory@doorwd\kkbivory@doorwidth\fi
+  \kkbivory@fit{\kkbivory@doorwd}{2}{64,56,48}%
+    {\rmfamily\kkbweight{medium}\kkbphrasebreak\kkbivory@nohyphen\expandafter\kkbfontsize\expandafter{\kkbivory@size}[1.12]}{\kkbivory@doortext}%
+  \ifnum\kkbivory@lines>2
+    \PackageWarning{kkbeamer-look-ivory}{章の扉の題が \the\kkbivory@lines\space 行になります。
+      短くするか、\string\kkbsectionart[title-width=…] で幅を広げてください}%
+  \fi
+  \kkbivory@fullpage{%
+    \coordinate (kkb top) at (0pt,-96\kkbunit);
+    \ifx\kkbivory@doorart\@empty\else
+      \node[anchor=north east, inner sep=0pt, fill=\kkbivory@doorcolor, rounded corners=16\kkbunit,
+            minimum width=\kkbivory@side, minimum height=\kkbivory@side]
+        (kkb door) at (\paperwidth-\beamer@rightmargin,-96\kkbunit) {};
+      \node[inner sep=0pt] at (kkb door.center)
+        {\includegraphics[width=\kkbivory@art, height=\kkbivory@art, keepaspectratio]{\kkbivory@doorart}};
+    \fi
+    \node[anchor=north west, inner sep=0pt, text=ink, font={\ttfamily\kkbfontsize{20}[1.2]}]
+      (kkb num) at (\beamer@leftmargin,-96\kkbunit) {\kkbtwodigits{\insertsectionnumber}};
+    \node[anchor=west, inner sep=0pt, text=ink, align=flush left, text width=\kkbivory@doorwd,
+          font={\rmfamily\kkbweight{medium}\kkbphrasebreak\kkbivory@nohyphen\expandafter\kkbfontsize\expandafter{\kkbivory@fitsize}[1.12]}]
+      at (\beamer@leftmargin,-96\kkbunit-0.5*\kkbivory@side) {\kkbivory@doortext};
+  }%
+  \global\let\kkbivory@doortitle\@empty}
+
+%% ---------------------------------------------------------------------------
+%% 写真を主にした切り替えのページ
+%% ---------------------------------------------------------------------------
+%% \kkbcoverimage[round=<角丸>, focus=<x>/<y>]{<幅>}{<高さ>}{<画像>}
+%%   画像を縦横比を保ったまま枠を覆う大きさにして敷き、はみ出す分を切る。幅・高さ・角丸は単位の数か寸法。
+%%   focus は画像の中で見せたい点（0〜1、左下が 0/0。既定 .5/.5）。その点をできるだけ枠の中央に寄せる
+%%   （画像が枠を覆う範囲で）。表紙の絵にも使える: \titlegraphic{\kkbcoverimage[round=16]{296}{396}{…}}
+\newsavebox\kkbivory@coverbox
+\pgfkeys{
+  /kkbivory/cover/.is family,
+  /kkbivory/cover/round/.code = {\kkbivory@todim\kkbivory@coverround{#1}},
+  /kkbivory/cover/focus/.code args = {#1/#2}{\def\kkbivory@coverfx{#1}\def\kkbivory@coverfy{#2}},
+}
+\NewDocumentCommand\kkbcoverimage{O{} m m m}{%
+  \begingroup
+  \def\kkbivory@coverround{0pt}\def\kkbivory@coverfx{.5}\def\kkbivory@coverfy{.5}%
+  \pgfkeys{/kkbivory/cover/.cd, #1}%
+  \kkbivory@todim\kkbivory@coverw{#2}\kkbivory@todim\kkbivory@coverh{#3}%
+  \sbox\kkbivory@coverbox{\includegraphics{#4}}%
+  \pgfmathsetmacro\kkbivory@coverscale
+    {max(\kkbivory@coverw/\wd\kkbivory@coverbox, \kkbivory@coverh/\ht\kkbivory@coverbox)}%
+  \pgfmathsetmacro\kkbivory@coverW{\kkbivory@coverscale*\wd\kkbivory@coverbox}%
+  \pgfmathsetmacro\kkbivory@coverH{\kkbivory@coverscale*\ht\kkbivory@coverbox}%
+  \pgfmathsetmacro\kkbivory@coverX
+    {min(0, max(\kkbivory@coverw-\kkbivory@coverW, \kkbivory@coverw/2-\kkbivory@coverfx*\kkbivory@coverW))}%
+  \pgfmathsetmacro\kkbivory@coverY
+    {min(0, max(\kkbivory@coverh-\kkbivory@coverH, \kkbivory@coverh/2-\kkbivory@coverfy*\kkbivory@coverH))}%
+  \begin{tikzpicture}
+    \useasboundingbox (0pt,0pt) rectangle (\kkbivory@coverw,\kkbivory@coverh);
+    \clip[rounded corners=\kkbivory@coverround] (0pt,0pt) rectangle (\kkbivory@coverw,\kkbivory@coverh);
+    \node[inner sep=0pt, anchor=south west] at (\kkbivory@coverX pt,\kkbivory@coverY pt)
+      {\includegraphics[scale=\kkbivory@coverscale]{#4}};
+  \end{tikzpicture}%
+  \endgroup}
+%% kkbphotopage  写真を主にした1枚（章の切り替え、問い、まとめ、終わりの挨拶）。ページ番号は出さない。
+%%   \begin{kkbphotopage}[<キー>]{<画像>}{<題>}
+%%     <本文（省いてよい）>
+%%   \end{kkbphotopage}
+%%   型（layout=）。切り替えのページは1枚ごとに型と絵を変える
+%%     full    写真を全面に敷き、題と本文を左下（左の余白、下から 72）に置く。題 72、字は白
+%%     split   写真を左右の片側（side=right|left、既定 right）に幅 ratio（既定 .5）で敷き、
+%%             もう片側に題と本文を上下の中央で置く。題 52
+%%     band    写真を上の帯（高さ height、既定 230）にし、帯の下 48 から題と本文を置く。題 48
+%%     center  写真を全面に敷き、題と本文を下から 72 の中央に置く（博物画の札など、下が空いた絵）。題 48
+%%   キー: focus=<x>/<y>（\kkbcoverimage と同じ）、color=<色名>（字の色。full は white、ほかは ink）、
+%%         size=<数>（題の大きさ）、width=<数>（題と本文の幅。既定は型の空き）、
+%%         kkb={…}（フレームの kkb。黒地の範囲で白地にするなら kkb={color/scheme=light}）
+%%   題はセリフの中太で、和文を文節の切れ目でだけ折り返す。本文は Serif 24（行送り 1.5）で、題の下 24 から
+\pgfkeys{
+  /kkbivory/photo/.is family,
+  /kkbivory/photo/layout/.store in = \kkbivory@ph@layout,
+  /kkbivory/photo/focus/.code args = {#1/#2}{\def\kkbivory@ph@fx{#1}\def\kkbivory@ph@fy{#2}},
+  /kkbivory/photo/side/.store in = \kkbivory@ph@side,
+  /kkbivory/photo/ratio/.store in = \kkbivory@ph@ratio,
+  /kkbivory/photo/height/.code = {\kkbivory@todim\kkbivory@ph@height{#1}},
+  /kkbivory/photo/width/.code = {\kkbivory@todim\kkbivory@ph@width{#1}},
+  /kkbivory/photo/color/.store in = \kkbivory@ph@color,
+  /kkbivory/photo/size/.store in = \kkbivory@ph@size,
+  /kkbivory/photo/kkb/.store in = \kkbivory@ph@kkb,
+}
+\NewDocumentEnvironment{kkbphotopage}{O{} m m +b}{%
+  \def\kkbivory@ph@layout{full}\def\kkbivory@ph@fx{.5}\def\kkbivory@ph@fy{.5}%
+  \def\kkbivory@ph@side{right}\def\kkbivory@ph@ratio{.5}\kkbivory@todim\kkbivory@ph@height{230}%
+  \def\kkbivory@ph@width{}\def\kkbivory@ph@color{}\def\kkbivory@ph@size{}\def\kkbivory@ph@kkb{}%
+  \pgfkeys{/kkbivory/photo/.cd, #1}%
+  \ifcsname kkbivory@photo@\kkbivory@ph@layout\endcsname\else
+    \PackageError{kkbeamer-look-ivory}{kkbphotopage の型 \kkbivory@ph@layout\space はありません}
+      {layout=full, split, band, center のどれかを書いてください}%
+    \def\kkbivory@ph@layout{full}%
+  \fi
+  \csname kkbivory@photo@\kkbivory@ph@layout @defaults\endcsname
+  \setbeamertemplate{background canvas}{%
+    \begin{tikzpicture}
+      \useasboundingbox (0pt,0pt) rectangle (\paperwidth,\paperheight);
+      \fill[surface] (0pt,0pt) rectangle (\paperwidth,\paperheight);
+      \csname kkbivory@photo@\kkbivory@ph@layout\endcsname{#2}{\kkbivory@phototext{#3}{#4}}%
+    \end{tikzpicture}}%
+  \expandafter\kkbivory@photoframe\expandafter{\kkbivory@ph@kkb}}{}
+\newcommand\kkbivory@photoframe[1]{\begin{frame}[plain, kkb={#1}]\end{frame}}
+%% 題と本文（題のあと本文があれば 24 空ける）
+\newcommand\kkbivory@phototext[2]{%
+  {\rmfamily\kkbweight{medium}\kkbphrasebreak\kkbivory@nohyphen
+   \expandafter\kkbfontsize\expandafter{\kkbivory@ph@size}[\kkbivory@ph@lead]#1\par}%
+  \ifblank{#2}{}{\vspace{\kkbgap}{\normalfont\kkbfontsize{24}[1.5]#2\par}}}
+%% 型ごとの既定（字の色・題の大きさと行送り・幅）と描き方。#1 画像、#2 題と本文
+\newcommand\kkbivory@ph@set[3]{% #1 字の色 #2 題の大きさ #3 行送り
+  \ifx\kkbivory@ph@color\@empty\def\kkbivory@ph@color{#1}\fi
+  \ifx\kkbivory@ph@size\@empty\def\kkbivory@ph@size{#2}\fi
+  \def\kkbivory@ph@lead{#3}}
+\newcommand\kkbivory@ph@fullwidth{%
+  \ifx\kkbivory@ph@width\@empty
+    \edef\kkbivory@ph@width{\the\dimexpr\paperwidth-\beamer@leftmargin-\beamer@rightmargin\relax}\fi}
+\tikzset{kkb photo text/.style = {inner sep=0pt, text=\kkbivory@ph@color, text width=\kkbivory@ph@width}}
+\newcommand\kkbivory@photo@full@defaults{\kkbivory@ph@set{white}{72}{1.1}\kkbivory@ph@fullwidth}
+\newcommand\kkbivory@photo@full[2]{%
+  \node[inner sep=0pt, anchor=south west] at (0pt,0pt)
+    {\kkbcoverimage[focus=\kkbivory@ph@fx/\kkbivory@ph@fy]{\paperwidth}{\paperheight}{#1}};
+  \node[kkb photo text, anchor=south west, align=flush left] at (\beamer@leftmargin,72\kkbunit) {#2};}
+\newcommand\kkbivory@photo@center@defaults{\kkbivory@ph@set{ink}{48}{1.2}\kkbivory@ph@fullwidth}
+\newcommand\kkbivory@photo@center[2]{%
+  \node[inner sep=0pt, anchor=south west] at (0pt,0pt)
+    {\kkbcoverimage[focus=\kkbivory@ph@fx/\kkbivory@ph@fy]{\paperwidth}{\paperheight}{#1}};
+  \node[kkb photo text, anchor=south, align=flush center] at (.5\paperwidth,72\kkbunit) {#2};}
+\newcommand\kkbivory@photo@band@defaults{\kkbivory@ph@set{ink}{48}{1.2}\kkbivory@ph@fullwidth}
+\newcommand\kkbivory@photo@band[2]{%
+  \node[inner sep=0pt, anchor=north west] at (0pt,\paperheight)
+    {\kkbcoverimage[focus=\kkbivory@ph@fx/\kkbivory@ph@fy]{\paperwidth}{\kkbivory@ph@height}{#1}};
+  \node[kkb photo text, anchor=north west, align=flush left]
+    at (\beamer@leftmargin,\paperheight-\kkbivory@ph@height-48\kkbunit) {#2};}
+\newcommand\kkbivory@photo@split@defaults{%
+  \kkbivory@ph@set{ink}{52}{1.3}%
+  \ifx\kkbivory@ph@width\@empty
+    \edef\kkbivory@ph@width{\the\dimexpr(\paperwidth-\kkbivory@ph@ratio\paperwidth)-\beamer@leftmargin-48\kkbunit\relax}\fi}
+\newcommand\kkbivory@photo@split[2]{%
+  \def\kkbivory@ph@tmp{left}%
+  \ifx\kkbivory@ph@side\kkbivory@ph@tmp
+    \node[inner sep=0pt, anchor=south west] at (0pt,0pt)
+      {\kkbcoverimage[focus=\kkbivory@ph@fx/\kkbivory@ph@fy]{\kkbivory@ph@ratio\paperwidth}{\paperheight}{#1}};
+    \node[kkb photo text, anchor=west, align=flush left] at (\kkbivory@ph@ratio\paperwidth+48\kkbunit,.5\paperheight) {#2};
+  \else
+    \node[inner sep=0pt, anchor=south east] at (\paperwidth,0pt)
+      {\kkbcoverimage[focus=\kkbivory@ph@fx/\kkbivory@ph@fy]{\kkbivory@ph@ratio\paperwidth}{\paperheight}{#1}};
+    \node[kkb photo text, anchor=west, align=flush left] at (\beamer@leftmargin,.5\paperheight) {#2};
+  \fi}
+\makeatother
+
+%% ---------------------------------------------------------------------------
+%% 行内の部品
+%% ---------------------------------------------------------------------------
+%% チップ（全丸、地 #E8E6DC、13px）。\chip{align}
+\kkbNewInlineBox{\chip}{
+  boxrule=0pt, arc=12\kkbunit, colback=chip, colupper=body,
+  left=12\kkbunit, right=12\kkbunit, top=4\kkbunit, bottom=4\kkbunit,
+  fontupper=\sffamily\kkbfontsize{18}[1.2],
+}
+%% インラインコード（JetBrains Mono 80%、地 #E8E6DC、枠 1px #DEDCD1、角丸 4、文字 #30302E）
+\kkbNewInlineBox{\code}{
+  boxrule=1\kkbunit, arc=4\kkbunit, colback=chip, colframe=line, colupper=body,
+  left=4\kkbunit, right=4\kkbunit, top=.2em, bottom=.2em,
+  fontupper=\ttfamily\kkbfontsize{0.84em}[1.2],
+}
+%% 「NEW」の札（11px、地 #141413、文字 #FAF9F5、角丸 4、内余白 2/8）
+\kkbNewInlineBox{\badge}{
+  boxrule=0pt, arc=4\kkbunit, colback=ink, colupper=surface,
+  left=9\kkbunit, right=9\kkbunit, top=2\kkbunit, bottom=2\kkbunit,
+  fontupper=\sffamily\kkbweight{medium}\kkbfontsize{14}[1.2]\addfontfeatures{LetterSpace=1.8},
+}
+%% ボタン（medium: 角丸 10、内余白 12/24、矢印の側 20、文字 17px）。
+%% 既定は secondary（地 #E8E6DC、文字 #30302E、枠 #DEDCD1）。\button[primary]{…} で墨の地
+\tcbset{primary/.style={colback=ink, colframe=ink, colupper=surface}}
+\kkbNewInlineBox{\button}{
+  boxrule=1\kkbunit, arc=10\kkbunit, colback=chip, colframe=line, colupper=body,
+  left=26\kkbunit, right=22\kkbunit, top=11\kkbunit, bottom=11\kkbunit,
+  fontupper=\sffamily\kkbfontsize{21}[1.2], after upper={\hspace{6\kkbunit}\ensuremath{\rightarrow}},
+}
+%% 語の強調の塗り（動画の黄色い蛍光ペン）
+%%   \marker{語}（黄）、\marker[accentsoft]{語}（peach）
+%%   塗りの高さは字の大きさで決める（行送り 1.2 の支柱と同じ、ベースラインの上 .84em・下 .36em に
+%%   内余白 2）。今の行送りの支柱で塗ると、本文 24×1.55 や 28×1.4 では上下に太く重くなる
+\NewDocumentCommand\marker{O{marker} m}{\tikz[baseline]\node[fill=#1, text=markerink, inner xsep=3\kkbunit,
+  inner ysep=2\kkbunit, anchor=base, font=\bfseries]{\vrule width 0pt height .84em depth .36em\relax#2};}
+%% メタ行の「···」（36×18px の全丸、地 #E8E6DC）
+\newcommand\kkbpill{\tikz[baseline=-.3ex]{%
+  \fill[chip, rounded corners=10\kkbunit] (-21\kkbunit,-10.5\kkbunit) rectangle (21\kkbunit,10.5\kkbunit);
+  \foreach \x in {-7,0,7} \fill[muted] (\x\kkbunit,0) circle (1.6\kkbunit);}}
+%% 記事のメタ行: 「···」+ 分類 + 日付（13px、#5E5D59、間 16px）
+\newcommand\kkbmeta[2]{{\sffamily\kkbfontsize{18}[1.3]\color{muted}\kkbpill\hspace{18\kkbunit}#1\hspace{18\kkbunit}#2}}
+%% 罫線付きの行（カードの明細、記事のメタ情報）: \kkbrow{Published}{December 17, 2026}
+\newcommand\kkbrow[2]{\par
+  \ifdim\lastskip=0pt \ifnum\lastnodetype>-1 \vspace{16\kkbunit}\fi\fi % 文章の直後なら少しあける
+  \nointerlineskip\noindent{\color{line}\rule{\linewidth}{1\kkbunit}}\par
+  \nointerlineskip\vspace{12\kkbunit}\noindent\hbox to\linewidth{{\color{ink}#1}\hfil{\color{body}#2}}\par\vspace{12\kkbunit}}
+%% ターミナルの入力行（「> 」は clay、文字は #FAF9F5）
+\newcommand\prompt[1]{\par\noindent{\color{clay}>}\ {\color{termfg}#1}\par}
+
+%% 罫線で挟んだ帯（本文の中に置く版）: \kkblabelbar{Latest news}[December 16, 2026]
+\NewDocumentCommand\kkblabelbar{m o}{%
+  \par\noindent{\color{line}\rule{\linewidth}{1\kkbunit}}\par\nointerlineskip\vspace{15\kkbunit}%
+  \noindent\hbox to\linewidth{{\sffamily\bfseries\kkbfontsize{18}[1.3]\color{ink}\strut#1}\hfil
+    \IfValueT{#2}{{\sffamily\kkbfontsize{18}[1.3]\color{body}#2}}}\par\nointerlineskip\vspace{15\kkbunit}%
+  \noindent{\color{line}\rule{\linewidth}{1\kkbunit}}\par}
+%% 図の説明: 左に幅 64px の図番号の欄（Mono 11px、大文字）、24px あけて説明（13px、#5E5D59、最大 540px）
+%%   \kkbcaption{1}{System architecture.}{The transcript classifier …}
+%% \kkbcaption*{題}{説明}: 番号の欄を置かない（灰の二次ラベルを控える。説明は幅 .85 まで）
+\makeatletter
+\NewDocumentCommand\kkbcaption{s}{\IfBooleanTF{#1}{\kkbivory@captionplain}{\kkbivory@captionnum}}
+\newcommand\kkbivory@captionplain[2]{\par
+  \ifdim\lastskip>0pt \vskip-\lastskip\fi\nointerlineskip\vskip24\kkbunit\noindent
+  \parbox[t]{.85\linewidth}{\raggedright\normalfont\kkbfontsize{18}[1.45]\color{body}%
+    {\bfseries\color{ink}#1} #2}\par}
+\newcommand\kkbivory@captionnum[3]{\par
+  %% 図との間は図の後の空きを使わず、余白の刻み 24 にそろえる（図を枠で囲まないので、12 では図にくっついて見えた）
+  \ifdim\lastskip>0pt \vskip-\lastskip\fi\nointerlineskip\vskip24\kkbunit\noindent
+  \parbox[t]{86\kkbunit}{\ttfamily\kkbfontsize{14}[1.85]\color{muted}\kkbcaps[1.8]{figure}\ #1}\hspace{28\kkbunit}%
+  \parbox[t]{\dimexpr\linewidth-114\kkbunit}{\raggedright\normalfont\kkbfontsize{18}[1.45]\color{body}%
+    {\bfseries\color{ink}#2} #3}\par}
+\makeatother
+%% 目次: 罫線で区切った行に、等幅の番号とセリフの章題を左から並べる。\kkbagenda[幅]{項目, …}
+\newcounter{kkbagenda}
+\NewDocumentCommand\kkbagenda{O{\linewidth} m}{%
+  \setcounter{kkbagenda}{0}%
+  \begin{minipage}{#1}%
+    \foreach \kkbitem in {#2}{%
+      \stepcounter{kkbagenda}%
+      \noindent{\color{line}\rule{\linewidth}{1\kkbunit}}\par\nointerlineskip\vspace{16\kkbunit}%
+      \noindent\hbox to\linewidth{\hbox to 72\kkbunit{\ttfamily\kkbfontsize{20}[1.2]\kkbtwodigits{\value{kkbagenda}}\hss}%
+        {\rmfamily\kkbweight{medium}\kkbfontsize{30}[1.2]\kkbitem}\hss}\par\nointerlineskip\vspace{16\kkbunit}}%
+    \noindent{\color{line}\rule{\linewidth}{1\kkbunit}}%
+  \end{minipage}}
+
+%% ---------------------------------------------------------------------------
+%% 箱
+%% ---------------------------------------------------------------------------
+%% 内余白の上下は、枠から字の上端までと、最後の行のベースラインから枠までが同じに見えるように決める
+%% （和文で実測。上の余白が狭く見えないように、上を下より数単位広く取る）
+\tcbset{
+  %% 題の上にメタ行（card / tile）: [meta={分類}{日付}]
+  meta/.style 2 args = {before upper pre = {\kkbmeta{#1}{#2}\par\vspace{16\kkbunit}}},
+  %% 推薦文の出典（名前と肩書きの2行、13px、#5E5D59）: [source={名前}{肩書き}]
+  source/.style 2 args = {after upper = {\par\vspace{20\kkbunit}{\sffamily\kkbfontsize{18}[1.4]{\color{ink}#1}\par{\color{body}#2}\par}}},
+}
+%% card  発表カード（トップ）: 地 #F5F4ED、角丸 16、内余白 32、枠も影もなし。
+%%       題は Sans 700、説明は #30302E。明細は \kkbrow で
+\kkbNewBox{card}{
+  halign=flush left,
+  boxrule=0pt, arc=16\kkbunit, colback=panel,
+  left=32\kkbunit, right=32\kkbunit, top=33\kkbunit, bottom=32\kkbunit,
+  fonttitle=\normalfont\bfseries\kkbfontsize{27}[1.25], coltitle=ink,
+  attach title to upper={\par\vspace{12\kkbunit}},
+  fontupper=\normalfont\kkbfontsize{20}[1.55], colupper=body,
+}
+%% tile  一覧の記事: 上に罫線、内余白 上16・下32、メタ行、Sans 700 の題、#30302E の要約
+\kkbNewBox{tile}{
+  halign=flush left,
+  frame empty, interior empty, boxrule=0pt, arc=0pt, borderline north={1\kkbunit}{0pt}{line},
+  left=0pt, right=0pt, top=20\kkbunit, bottom=4\kkbunit,
+  fonttitle=\normalfont\bfseries\kkbfontsize{27}[1.25], coltitle=ink,
+  attach title to upper={\par\vspace{12\kkbunit}},
+  fontupper=\normalfont\kkbfontsize{20}[1.55], colupper=body,
+}
+%% step  番号付きの3列（claude.com の TileTrio）: 上に罫線、内余白 24、番号「01」（等幅、小さく、
+%%       大文字）、Serif 500 の題、本文。番号は題に近づけて1つのまとまりに見せる。フレームごとに数え直す
+\kkbNewBox[auto counter, number within=framenumber]{step}{
+  halign=flush left,
+  frame empty, interior empty, boxrule=0pt, arc=0pt, borderline north={1\kkbunit}{0pt}{line},
+  left=0pt, right=0pt, top=24\kkbunit, bottom=0pt,
+  fonttitle=\rmfamily\kkbweight{medium}\kkbfontsize{30}[1.25], coltitle=ink,
+  attach title to upper={\par\vspace{12\kkbunit}},
+  before upper pre={{\ttfamily\kkbfontsize{16}\addfontfeatures{LetterSpace=4}\color{ink}\kkbtwodigits{\value{tcb@cnt@step}}}\par\vspace{10\kkbunit}},
+  fontupper=\normalfont\kkbfontsize{20}[1.55], colupper=body,
+}
+\resetcounteronoverlays{tcb@cnt@step}
+%% callout  claude.com の記事の囲み: 地 #F5F4ED、枠 1px #E8E6DC、角丸 16、内余白 32
+\kkbNewBox{callout}{
+  halign=flush left,
+  boxrule=1\kkbunit, arc=16\kkbunit, colback=panel, colframe=chip,
+  left=32\kkbunit, right=32\kkbunit, top=31\kkbunit, bottom=30\kkbunit,
+  fonttitle=\normalfont\bfseries\kkbfontsize{22}[1.3], coltitle=ink,
+  attach title to upper={\par\vspace{12\kkbunit}},
+  fontupper=\normalfont\kkbfontsize{20}[1.55], colupper=body,
+}
+%% aside  上に罫線、太字の題を本文に続けて組む（「Performance. Opus 5.5 is …」）
+\kkbNewBox{aside}{
+  halign=flush left,
+  frame empty, interior empty, boxrule=0pt, arc=0pt, borderline north={1\kkbunit}{0pt}{line},
+  left=0pt, right=0pt, top=16\kkbunit, bottom=4\kkbunit,
+  fonttitle=\normalfont\bfseries\kkbfontsize{20}[1.55], coltitle=ink,
+  attach title to upper={\ },
+  fontupper=\normalfont\kkbfontsize{20}[1.55], colupper=body,
+}
+%% quotebox  推薦文（発表記事の outlined）: 地と同じ面、1px #DEDCD1、角丸 4、内余白 16/24/24。
+%%           題（会社名）の下に罫線、本文はセリフで「“」を左にぶら下げる。[source={名前}{肩書き}]
+\kkbNewBox{quotebox}{
+  halign=flush left,
+  boxrule=1\kkbunit, arc=4\kkbunit, colback=surface, colframe=line,
+  left=28\kkbunit, right=28\kkbunit, top=30\kkbunit, bottom=28\kkbunit,
+  fonttitle=\normalfont\bfseries\kkbfontsize{20}[1.3], coltitle=ink,
+  attach title to upper={\par\vspace{14\kkbunit}{\color{line}\rule{\linewidth}{1\kkbunit}}\par\vspace{18\kkbunit}},
+  before upper app={\noindent\llap{“}\ignorespaces},
+  fontupper=\rmfamily\kkbfontsize{24}[1.5], colupper=ink,
+}
+%% blockquote  記事本文の引用: 左に 1px #DEDCD1、左の内余白 16、本文と同じセリフ
+\kkbNewBox{blockquote}{
+  halign=flush left,
+  frame empty, interior empty, boxrule=0pt, arc=0pt, borderline west={1\kkbunit}{0pt}{line},
+  left=22\kkbunit, right=0pt, top=4\kkbunit, bottom=4\kkbunit,
+  fontupper=\rmfamily\kkbfontsize{24}[1.5], colupper=ink,
+}
+%% panel  図の枠（発表記事の outlined）: 地と同じ面、1px #DEDCD1、角丸 4、内余白 24。下に \kkbcaption
+\kkbNewBox{panel}{
+  boxrule=1\kkbunit, arc=4\kkbunit, colback=surface, colframe=line,
+  left=28\kkbunit, right=28\kkbunit, top=29\kkbunit, bottom=28\kkbunit,
+  fonttitle=\sffamily\bfseries\kkbfontsize{20}[1.3], coltitle=ink,
+  attach title to upper={\par\vspace{20\kkbunit}},
+  fontupper=\sffamily\kkbfontsize{18}[1.4], colupper=ink,
+}
+%% datacard  データ表のカード: 地 #E8E6DC、角丸 16、内余白 24。中に kkbdata
+\kkbNewBox{datacard}{
+  boxrule=0pt, arc=16\kkbunit, colback=chip,
+  left=28\kkbunit, right=28\kkbunit, top=16\kkbunit, bottom=14\kkbunit,
+  fontupper=\sffamily\kkbfontsize{20}[1.4], colupper=ink,
+}
+%% コードの箱（codeblock・terminal）: 中身の組み方は本体の code モジュール（kkbeamer-code.sty）が持つ。
+%%   行番号の欄の幅（code font の字で測る）、箱の中で和欧間の空きを切ること（autoxspacing=false）、
+%%   行の印 mark lines={1-3/accent, 5-6/info}（mark width 5・mark inset 8）、はみ出しの警告はどの look でも同じ
+%% codeblock  コード（anthropic.com の記事。描画で実測）: 外枠 #F5F4ED、1px #DEDCD1、角丸 12。
+%%            頭の帯（高さ 53px）は #FAF9F5 で下に罫線、左にファイル名。本体は内余白 24、
+%%            Mono 13/20、文字は #4D4D4C の1色（公式は色分けしない。highlight=tex などで足せる）。
+%%            中身は KKluaverb で生のまま組む（\begin{codeblock}[title=…] と \end{codeblock} は単独の行）。
+%%            題（title=…）を書かなければ頭の帯を付けない
+\kkbNewCodeBox{codeblock}{
+  boxrule=1\kkbunit, arc=12\kkbunit, colback=panel, colframe=line,
+  colbacktitle=surface, coltitle=body, titlerule=1\kkbunit, before title={\strut},
+  fonttitle=\ttfamily\kkbfontsize{16}[1.2], toptitle=16\kkbunit, bottomtitle=12\kkbunit,
+  lefttitle=28\kkbunit,
+  left=28\kkbunit, right=28\kkbunit, top=26\kkbunit, bottom=24\kkbunit,
+  code font=\ttfamily\kkbfontsize{18}[1.55], code color=codeink, number color=muted,
+}
+%% terminal  端末の窓（claude.com の Claude Code の模型。描画で実測）: 地 #141413、1px #30302E、角丸 16。
+%%           頭の帯（高さ 35px）は #30302E、下に罫線 #262624、左に 10px の丸 3つ（#87867F、間 8）、
+%%           中央に灰の Mono の題（X の動画の窓）。本体は内余白 40、Mono 15/22.5、入力の文字は #FAF9F5。
+%%           中身は KKluaverb で生のまま組む。highlight=shell でプロンプトの記号（> $ ✻）を codeprompt（clay）に
+\kkbNewCodeBox{terminal}{
+  boxrule=1\kkbunit, arc=16\kkbunit, colback=termbg, colframe=termband,
+  colbacktitle=termband, coltitle=termtext, titlerule=1\kkbunit, titlerule style={draw=termrule}, title={\strut},
+  fonttitle=\ttfamily\kkbfontsize{15}[1.2], halign title=center, toptitle=11\kkbunit, bottomtitle=11\kkbunit,
+  overlay unbroken and first={\foreach \i in {0,1,2}
+    \fill[termdot] ([xshift=(22+\i*21)*\kkbunit]title.west) circle (6\kkbunit);},
+  left=34\kkbunit, right=34\kkbunit, top=33\kkbunit, bottom=30\kkbunit,
+  code font=\ttfamily\kkbfontsize{18}[1.55], code color=termfg, number color=termdot, highlight=shell,
+}
+%% window  アプリの窓（claude.com の AppShell、明るい版）: 白、角丸 14、薄い影。頭の帯（高さ 46px）の
+%%         左上に 12px の丸 3つ（#D4D4D4、間 8）、中央に窓の名前
+\kkbNewBox{window}{
+  halign=flush left,
+  boxrule=1\kkbunit, arc=14\kkbunit, colback=appbg, colframe=appline,
+  colbacktitle=appbg, coltitle=appmuted, titlerule=1\kkbunit, title={\strut},
+  fonttitle=\sffamily\kkbfontsize{16}[1.2], halign title=center, toptitle=14\kkbunit, bottomtitle=12\kkbunit,
+  overlay unbroken and first={\foreach \i in {0,1,2}
+    \fill[appdot] ([xshift=(19+\i*20)*\kkbunit]title.west) circle (6\kkbunit);},
+  fuzzy shadow={0pt}{-6\kkbunit}{0pt}{1.6\kkbunit}{black!10},
+  left=22\kkbunit, right=22\kkbunit, top=19\kkbunit, bottom=18\kkbunit,
+  fontupper=\sffamily\kkbfontsize{20}[1.55], colupper=appink,
+}
+%% bubble  自分の発言（X の Cowork の動画、claude.ai）: 右寄せの淡い面 #F0EEE6、サンセリフ。
+%%         角丸と、吹き出しの間はどちらも吹き出しの高さの約 25%（1行で 13 単位）
+\kkbNewBox{bubble}{
+  halign=flush left,
+  boxrule=0pt, arc=13\kkbunit, colback=ivorymedium, width=.72\linewidth, flush right,
+  left=18\kkbunit, right=18\kkbunit, top=12.5\kkbunit, bottom=11\kkbunit,
+  before skip=4\kkbunit, after skip=13\kkbunit,
+  fontupper=\sffamily\kkbfontsize{20}[1.5], colupper=appink,
+}
+%% reply  返事: 面を敷かず、セリフで組む
+\kkbNewBox{reply}{
+  halign=flush left,
+  frame empty, interior empty, boxrule=0pt, arc=0pt,
+  left=0pt, right=0pt, top=2\kkbunit, bottom=2\kkbunit,
+  before skip=6\kkbunit, after skip=6\kkbunit,
+  fontupper=\rmfamily\kkbfontsize{22}[1.55], colupper=appink,
+}
+
+%% ---------------------------------------------------------------------------
+%% 表（tabularray）
+%% ---------------------------------------------------------------------------
+%% kkbtable  ベンチマーク表（発表記事の outlined）: Sans 13px/154%、全セルに 1px #DEDCD1 の格子、
+%%          見出し行は地 #F5F4ED で 600、セルの内余白 10/12、上揃え。
+%%          自社の列は column{n}={bg=peach} と vline{n,n+1}={3\kkbunit, clay}（左右に 3px の縁）
+\NewTblrEnviron{kkbtable}
+\SetTblrInner[kkbtable]{
+  hlines = {1\kkbunit, line}, vlines = {1\kkbunit, line},
+  rowsep = 9\kkbunit, colsep = 16\kkbunit,
+  cells = {font=\sffamily\kkbfontsize{18}[1.4], fg=ink, valign=h},
+  row{1} = {bg=panel, font=\sffamily\bfseries\kkbfontsize{18}[1.4]},
+}
+%% ---------------------------------------------------------------------------
+%% 図とグラフ（TikZ / pgfplots のスタイル。図そのものは tikzify で起こす）
+%% ---------------------------------------------------------------------------
+%% 箱と矢印の図（X の advisor・Managed Agents の図）: 白い角丸の箱を灰の線（#9C9A92）で描き、
+%% 名前は大きな Serif。強調する箱は clay で塗って黒い破線の枠。矢印は灰の実線、ラベルは Sans
+%%   kkb fig hero は色（地・枠・字）だけを替える。kkb fig box がまだ付いていなければ先に付けるので、
+%%   単独でも書ける。kkb fig box は1つのノードで2回目以降は何もしない（寸法と書体を既定に戻さない）。
+%%   そのため kkb fig box を含む自分のスタイル（mybox/.style={kkb fig box, minimum width=…}）なら、
+%%   [mybox, kkb fig hero] でも [kkb fig hero, mybox] でも寸法と書体が残り、hero の色になる。
+%%   kkb fig box を含まない寸法だけのスタイルは、kkb fig box と同じく後に書く（[kkb fig hero, 寸法]）。
+%%   箱の既定を替えるときは \tikzset{kkb fig box/base/.append style={…}}
+\makeatletter
+\newif\ifkkbivory@figbox
+\tikzset{
+  kkb fig box/.code = {\ifkkbivory@figbox\else\kkbivory@figboxtrue\pgfkeysalso{kkb fig box/base}\fi},
+  kkb fig box/base/.style = {draw=figline, fill=figbox, rounded corners=10\kkbunit, line width=1.5\kkbunit,
+    minimum width=180\kkbunit, minimum height=72\kkbunit, inner xsep=20\kkbunit, align=center,
+    font=\rmfamily\kkbfontsize{24}[1.25], text=ink},
+  kkb fig hero/.style = {kkb fig box, kkb fig hero/colors},
+  %% 字は地の clay に載せる色（onaccent。黒地でも墨にして 3:1 を超える）
+  kkb fig hero/colors/.style = {fill=clay, draw=ink, text=onaccent, dash pattern=on 6\kkbunit off 4\kkbunit},
+}
+\makeatother
+\tikzset{
+  kkb fig arrow/.style = {-{Stealth[length=\kkbu{10}, width=\kkbu{9}]}, draw=figline, line width=1.5\kkbunit},
+  kkb fig label/.style = {font=\sffamily\kkbfontsize{18}[1.2], text=body},
+}
+%% 線グラフ（anthropic.com の記事の図、X の Economic Index）: 軸は左と下だけ（#C2C0B6）、
+%% 横の目盛線だけ（#DEDCD1）、目盛の刻みは付けない。線は 2.5、点は白抜きの縁つき。凡例は置かず、
+%% 系列名は線の右端に同じ色の太字で書く（\addplot[kkb series=clay] … \kkbendlabel{名前};）。
+%% 主役の系列だけ彩度の高い色（clay か chartorange）、比べる相手は chartgray
+\pgfplotsset{
+  kkb chart/.style = {
+    scale only axis, clip = false,
+    axis lines* = left, axis line style = {chartaxis, line width=1\kkbunit},
+    ymajorgrids, grid style = {chartgrid, line width=1\kkbunit},
+    major tick length = 0pt,
+    %% 目盛の字も余白（inner sep）なしにして、軸との間は ticklabel shift の 10 だけにする。
+    %% y の目盛の字の左端が図の墨の左端になるので、本文の左端にそろえられる
+    %% 千の位の区切りは5桁から（1000 はそのまま、10,000 は区切る）
+    tick label style = {font=\sffamily\kkbfontsize{18}[1.2], text=body, inner sep=0pt,
+      /pgf/number format/assume math mode=true, /pgf/number format/1000 sep={,},
+      /pgf/number format/min exponent for 1000 sep=4},
+    xticklabel shift = 10\kkbunit, yticklabel shift = 10\kkbunit,
+    %% 軸の題は余白（inner sep）なしにして、図の墨の左端を本文の左端にそろえられるようにする
+    label style = {font=\sffamily\kkbfontsize{18}[1.2], text=body, inner sep=0pt},
+    title style = {font=\sffamily\bfseries\kkbfontsize{22}[1.3], text=ink},
+    every axis plot/.append style = {line width=2.5\kkbunit, line join=round},
+    legend style = {draw=none, fill=none, font=\sffamily\kkbfontsize{18}},
+  },
+  kkb series/.style = {color=#1, mark=*, mark size=5\kkbunit,
+    mark options = {fill=#1, draw=surface, line width=2\kkbunit, solid}},
+}
+\newcommand\kkbendlabel[1]{node[pos=1, anchor=west, xshift=12\kkbunit, inner sep=0pt,
+  font={\sffamily\bfseries\kkbfontsize{18}[1.2]}] {#1}}
+%% kkbbars  比較の横棒（発表画像の「2つの値を横棒で比べる」形）。項目の名前を棒の上に、値を棒の右に置く
+%%   \begin{kkbbars}[width=300]
+%%     \kkbbar{フルコンパイル}{1300}[約 1.3 s]             比べる相手（chartgray）
+%%     \kkbbar[hero]{このエンジン}{34}[約 34 ms]          主役（clay）。[color=<色名>] でも色を決められる
+%%   \end{kkbbars}
+%%   値は数で、棒の長さはいちばん大きい値に比例する。[<表示>] を省くと値をそのまま出す。
+%%   一番長い棒の右に一番幅の広い表示が収まるように棒の長さを決める（表示はいつも棒の外。棒の上に
+%%   白字で載せると chartgray の上で 3:1 に届かないため）。
+%%   キー（単位の数か寸法）: width = 図の幅（既定 \linewidth）、bar = 棒の太さ（既定 30）、
+%%   gap = 棒の下から次の名前までの空き（既定 24。余白の刻みにそろえる）。色: color = 相手の色（chartgray）、hero-color（clay）
+%%   名前は Sans 20 の墨、値は Sans 20 の太字の墨。名前と棒の間は 12
+\makeatletter
+\newcommand\kkbivory@barrow[7]{% #1 色 #2 名前 #3 棒の長さ #4 表示 #5 名前の下端 #6 棒の上端 #7 棒の下端
+  \node[anchor=south west, inner sep=0pt, text height=16\kkbunit, text depth=4\kkbunit, text=ink,
+        font={\sffamily\kkbfontsize{20}[1.2]}] at (0pt,#5) {#2};
+  \fill[#1] (0pt,#6) rectangle (#3,#7);
+  \node[anchor=west, inner sep=0pt, text=ink, font={\sffamily\bfseries\kkbfontsize{20}[1.2]}]
+    at ([xshift=12\kkbunit]#3,.5*#6+.5*#7) {#4};}
+\newcommand\kkbivory@barvaluefont{\sffamily\bfseries\kkbfontsize{20}[1.2]}
+\ExplSyntaxOn
+\dim_new:N \l__kkbivory_bars_width_dim
+\dim_new:N \l__kkbivory_bars_bar_dim
+\dim_new:N \l__kkbivory_bars_gap_dim
+\dim_new:N \l__kkbivory_bars_len_dim
+\dim_new:N \l__kkbivory_bars_vwd_dim
+\dim_new:N \l__kkbivory_bars_y_dim
+\fp_new:N \l__kkbivory_bars_max_fp
+\seq_new:N \l__kkbivory_bars_seq
+\tl_new:N \l__kkbivory_bars_color_tl
+\tl_new:N \l__kkbivory_bars_hero_tl
+\tl_new:N \l__kkbivory_bar_color_tl
+\box_new:N \l__kkbivory_bars_box
+\keys_define:nn { kkbeamer / ivory / bars }
+  {
+    width .code:n = \kkbeamer_to_dim:Nn \l__kkbivory_bars_width_dim {#1} ,
+    bar .code:n = \kkbeamer_to_dim:Nn \l__kkbivory_bars_bar_dim {#1} ,
+    gap .code:n = \kkbeamer_to_dim:Nn \l__kkbivory_bars_gap_dim {#1} ,
+    color .tl_set:N = \l__kkbivory_bars_color_tl ,
+    hero-color .tl_set:N = \l__kkbivory_bars_hero_tl ,
+  }
+\keys_define:nn { kkbeamer / ivory / bar }
+  {
+    hero .code:n = \tl_set_eq:NN \l__kkbivory_bar_color_tl \l__kkbivory_bars_hero_tl ,
+    hero .value_forbidden:n = true ,
+    color .tl_set:N = \l__kkbivory_bar_color_tl ,
+  }
+\msg_new:nnn { kkbeamer } { ivory-bar-outside }
+  { \token_to_str:N \kkbbar \ can~only~be~used~inside~the~kkbbars~environment. }
+\NewDocumentCommand \kkbbar { O{} m m o }
+  { \msg_error:nn { kkbeamer } { ivory-bar-outside } }
+\NewDocumentCommand \kkbivory@bar { O{} m m o }
+  {
+    \group_begin:
+      \tl_set_eq:NN \l__kkbivory_bar_color_tl \l__kkbivory_bars_color_tl
+      \keys_set:nn { kkbeamer / ivory / bar } {#1}
+      \tl_set:Ne \l_tmpa_tl
+        { { \exp_not:V \l__kkbivory_bar_color_tl } { \exp_not:n {#2} } { \exp_not:n {#3} }
+          { \IfNoValueTF {#4} { \exp_not:n {#3} } { \exp_not:n {#4} } } }
+      \seq_gput_right:NV \g__kkbivory_bars_seq \l_tmpa_tl
+    \group_end:
+  }
+\seq_new:N \g__kkbivory_bars_seq
+\NewDocumentEnvironment { kkbbars } { O{} }
+  {
+    \par
+    \dim_set:Nn \l__kkbivory_bars_width_dim { \linewidth }
+    \dim_set:Nn \l__kkbivory_bars_bar_dim { 30 \kkbunit }
+    \dim_set:Nn \l__kkbivory_bars_gap_dim { 24 \kkbunit }
+    \tl_set:Nn \l__kkbivory_bars_color_tl { chartgray }
+    \tl_set:Nn \l__kkbivory_bars_hero_tl { clay }
+    \keys_set:nn { kkbeamer / ivory / bars } {#1}
+    \seq_gclear:N \g__kkbivory_bars_seq
+    \cs_set_eq:NN \kkbbar \kkbivory@bar
+  }
+  { \__kkbivory_bars_draw: \par }
+%% 1回目: いちばん大きい値と、いちばん幅の広い表示を測る
+\cs_new_protected:Npn \__kkbivory_bars_measure:nnnn #1#2#3#4
+  {
+    \fp_set:Nn \l__kkbivory_bars_max_fp { max ( \l__kkbivory_bars_max_fp , #3 ) }
+    \hbox_set:Nn \l__kkbivory_bars_box { \kkbivory@barvaluefont #4 }
+    \dim_set:Nn \l__kkbivory_bars_vwd_dim
+      { \dim_max:nn { \l__kkbivory_bars_vwd_dim } { \box_wd:N \l__kkbivory_bars_box } }
+  }
+%% 2回目: 上から順に、名前（高さ 20）、12、棒、gap で並べる
+\cs_new_protected:Npn \__kkbivory_bars_row:nnnn #1#2#3#4
+  {
+    \use:e
+      {
+        \exp_not:N \kkbivory@barrow { \exp_not:n {#1} } { \exp_not:n {#2} }
+          {
+            \fp_compare:nNnTF { \l__kkbivory_bars_max_fp } > { 0 }
+              { \fp_to_dim:n { (#3) / \l__kkbivory_bars_max_fp * \l__kkbivory_bars_len_dim } }
+              { 0pt }
+          }
+          { \exp_not:n {#4} }
+          { \dim_eval:n { \l__kkbivory_bars_y_dim - 20 \kkbunit } }
+          { \dim_eval:n { \l__kkbivory_bars_y_dim - 32 \kkbunit } }
+          { \dim_eval:n { \l__kkbivory_bars_y_dim - 32 \kkbunit - \l__kkbivory_bars_bar_dim } }
+      }
+    \dim_sub:Nn \l__kkbivory_bars_y_dim
+      { 32 \kkbunit + \l__kkbivory_bars_bar_dim + \l__kkbivory_bars_gap_dim }
+  }
+\cs_new_protected:Npn \__kkbivory_bars_draw:
+  {
+    \fp_zero:N \l__kkbivory_bars_max_fp
+    \dim_zero:N \l__kkbivory_bars_vwd_dim
+    \seq_map_inline:Nn \g__kkbivory_bars_seq { \__kkbivory_bars_measure:nnnn ##1 }
+    \dim_set:Nn \l__kkbivory_bars_len_dim
+      { \l__kkbivory_bars_width_dim - \l__kkbivory_bars_vwd_dim - 12 \kkbunit }
+    \dim_zero:N \l__kkbivory_bars_y_dim
+    \noindent
+    \tikzpicture
+      \seq_map_inline:Nn \g__kkbivory_bars_seq { \__kkbivory_bars_row:nnnn ##1 }
+    \endtikzpicture
+  }
+\ExplSyntaxOff
+\makeatother
+%% kkbbench  ベンチマーク表（X の発表画像、2026年前半の世代）。
+%%   横罫だけ（灰の細線）。列見出し（機種名）は Serif、行見出しは Sans の中太、値は Sans。
+%%   主役の列を clay の細い線の角丸で囲み、塗るのは主役が勝ったセルだけ（\win）。
+%%   競合が勝ったセルは淡い灰で塗って太字にする（\rival）。値のない欄は「—」。
+%%   \begin{kkbbench}[hero=2, head=.34]           hero: 主役の列の番号、head: 行見出しの列の幅（本文幅の比）
+%%     & 機種 A & 機種 B \\  行見出し & \win 34 ms & 240 ms \\ … \end{kkbbench}
+%%   列の数は1行目の & から数える。値の列は残りの幅を等分する
+\NewTblrEnviron{kkbbenchtable}
+\SetTblrInner[kkbbenchtable]{
+  colsep = 0pt, rowsep = 10\kkbunit, hline{2-Y} = {1\kkbunit, line},
+  cells = {font=\sffamily\kkbfontsize{20}[1.3], fg=ink, valign=m},
+  row{1} = {font=\rmfamily\kkbfontsize{22}[1.25]},
+  column{1} = {font=\sffamily\kkbweight{medium}\kkbfontsize{20}[1.3]},
+}
+%% 塗りはセルの内側に 6 / 3 単位あけて描く（囲み線や罫線に触れないように）
+\NewTableCommand\win{\SetCell{cmd=\kkbivory@benchfill{benchwin}}}
+\NewTableCommand\rival{\SetCell{cmd=\kkbivory@benchfill{benchrival}}}
+\ExplSyntaxOn
+\keys_define:nn { kkbeamer / bench }
+  {
+    hero .int_set:N = \l__kkbivory_bench_hero_int , hero .initial:n = 2 ,
+    head .fp_set:N  = \l__kkbivory_bench_head_fp  , head .initial:n = .34 ,
+  }
+\int_new:N \l__kkbivory_bench_cols_int
+\dim_new:N \l__kkbivory_bench_head_dim
+\dim_new:N \l__kkbivory_bench_col_dim
+\dim_new:N \l__kkbivory_bench_x_dim
+\box_new:N \l__kkbivory_bench_box
+\seq_new:N \l__kkbivory_bench_rows_seq
+\tl_new:N \l__kkbivory_bench_first_tl
+\cs_generate_variant:Nn \regex_count:nnN { nV }
+\cs_new_protected:Npn \kkbivory@benchfill #1#2
+  {
+    \hbox_set:Nn \l_tmpa_box { \strut \bfseries #2 }
+    \hbox_overlap_right:n
+      {
+        \begin{tikzpicture}[overlay]
+          \fill [ #1 , rounded~corners = 3\kkbunit ]
+            ( \dim_eval:n { ( \box_wd:N \l_tmpa_box - \l__kkbivory_bench_col_dim ) / 2 + 6\kkbunit } ,
+              \dim_eval:n { \box_ht:N \l_tmpa_box + 10\kkbunit - 3\kkbunit } )
+            rectangle
+            ( \dim_eval:n { ( \box_wd:N \l_tmpa_box + \l__kkbivory_bench_col_dim ) / 2 - 6\kkbunit } ,
+              \dim_eval:n { - \box_dp:N \l_tmpa_box - 10\kkbunit + 3\kkbunit } ) ;
+        \end{tikzpicture}
+      }
+    \box_use_drop:N \l_tmpa_box
+  }
+\NewDocumentEnvironment { kkbbench } { O{} +b }
+  {
+    \group_begin:
+    \keys_set:nn { kkbeamer / bench } {#1}
+    \seq_set_split:Nnn \l__kkbivory_bench_rows_seq { \\ } {#2}
+    \tl_set:Ne \l__kkbivory_bench_first_tl { \seq_item:Nn \l__kkbivory_bench_rows_seq { 1 } }
+    \regex_count:nVN { \& } \l__kkbivory_bench_first_tl \l__kkbivory_bench_cols_int
+    \int_incr:N \l__kkbivory_bench_cols_int
+    \dim_set:Nn \l__kkbivory_bench_head_dim { \fp_to_dim:n { \l__kkbivory_bench_head_fp * \linewidth } }
+    \dim_set:Nn \l__kkbivory_bench_col_dim
+      { ( \linewidth - \l__kkbivory_bench_head_dim ) / ( \l__kkbivory_bench_cols_int - 1 ) }
+    \dim_set:Nn \l__kkbivory_bench_x_dim
+      { \l__kkbivory_bench_head_dim + \l__kkbivory_bench_col_dim * ( \l__kkbivory_bench_hero_int - 2 ) }
+    \hbox_set:Nn \l__kkbivory_bench_box
+      {
+        \use:e
+          {
+            \exp_not:N \begin { kkbbenchtable }
+              { colspec = { Q[l, wd=\dim_use:N \l__kkbivory_bench_head_dim]
+                            *{ \int_eval:n { \l__kkbivory_bench_cols_int - 1 } }
+                             { Q[c, wd=\dim_use:N \l__kkbivory_bench_col_dim] } } }
+          }
+        #2
+        \end { kkbbenchtable }
+      }
+    %% 囲みの線は表の上下に 2 単位はみ出すので、その分を箱の高さと深さに足す
+    \box_set_ht:Nn \l__kkbivory_bench_box { \box_ht:N \l__kkbivory_bench_box + 2\kkbunit }
+    \box_set_dp:Nn \l__kkbivory_bench_box { \box_dp:N \l__kkbivory_bench_box + 2\kkbunit }
+    \par \noindent
+    \int_compare:nNnT { \l__kkbivory_bench_hero_int } > { 1 }
+      {
+        \hbox_overlap_right:n
+          {
+            \begin{tikzpicture}[overlay]
+              \draw [ clay , line~width = 1.5\kkbunit , rounded~corners = 12\kkbunit ]
+                ( \dim_eval:n { \l__kkbivory_bench_x_dim - 2\kkbunit } ,
+                  \dim_use:N \box_ht:N \l__kkbivory_bench_box )
+                rectangle
+                ( \dim_eval:n { \l__kkbivory_bench_x_dim + \l__kkbivory_bench_col_dim + 2\kkbunit } ,
+                  \dim_eval:n { - \box_dp:N \l__kkbivory_bench_box } ) ;
+            \end{tikzpicture}
+          }
+      }
+    \box_use:N \l__kkbivory_bench_box
+    \par
+    \group_end:
+  }
+  { }
+\ExplSyntaxOff
+%% kkbdata  データ表（datacard の中）: 行の間に 1px #C2C0B6、1行目は見出し（body の太字 18）、セルの上下 16。
+%%   見出しの行は太さと大きさだけを足す（\kkbdatahead）ので、列に決めた書体（\ttfamily など）は残る。
+%%   見出しのない表は head=false: \begin{kkbdata}{colspec={X[l] X[l]}, head=false}
+%%   （head は tabularray の内側の鍵として足してある。kkbdata のほかの表で書いても1行目を本文の行に戻すだけ）
+\NewTblrEnviron{kkbdata}
+\SetTblrInner[kkbdata]{
+  hline{2-Y} = {1\kkbunit, linestrong},
+  rowsep = 10\kkbunit, colsep = 0pt, column{2-Z} = {leftsep=24\kkbunit},
+  cells = {font=\sffamily\kkbfontsize{20}[1.4], fg=ink},
+  row{1} = {fg=body, cmd=\kkbdatahead},
+}
+\newcommand\kkbdatahead[1]{{\bfseries\kkbfontsize{18}[1.4]#1}}
+\ExplSyntaxOn
+\DeclareTblrKeys { table/inner }
+  {
+    head .choices:nn = { true , false }
+      {
+        \str_if_eq:VnTF \l_keys_choice_tl { true }
+          { \SetTblrKeys { table/inner } { row{1} = { fg = body , cmd = \kkbdatahead } } }
+          { \SetTblrKeys { table/inner } { row{1} = { fg = ink , cmd = { } } } }
+      } ,
+    head .default:n = true ,
+  }
+\ExplSyntaxOff
+%% ---------------------------------------------------------------------------
+%% 余白の刻み: 箱の前後と、並べた箱の間を \kkbgap にそろえる
+%% ---------------------------------------------------------------------------
+\kkbeamersetup{box = {base = {kkb skip=\kkbgap, icon size=104\kkbunit, icon gap=\kkbgap}}}
+\tcbset{kkb grid/.append style={raster column skip=\kkbgap, raster row skip=\kkbgap,
+  raster before skip=\kkbgap, raster after skip=\kkbgap}}
+\endinput

@@ -1,0 +1,54 @@
+%% preamble.tex — 作例全体の設定（利用者が書くプリアンブル）
+%% 見た目は look=ivory のまま。ここでは文書の情報と、図で何度も使う TikZ の部品だけを足す。
+\usepackage{kkbeamer}
+\kkbeamersetup{geometry/paper=16:9, look=ivory}
+
+
+%% talk の題の欄は絵の分だけ狭く、1行の題は「Pre-view」と語の途中で切れるので、2行に分ける
+\title{Realtime\\TeX Preview}
+\author{KKTeX}
+\institute{TeXConf 2026}
+\date{2026-11-21}
+%% 表紙は ivory の talk（左に題と名前、右に生成したイラスト）
+\setbeamertemplate{title page}[talk]
+\titlegraphic{\includegraphics[height=.8\paperheight]{images/cover}}
+
+
+%% 図の部品（ivory の色名と kkb fig のスタイルの上に足す）
+\usetikzlibrary{decorations.pathmorphing, calc, positioning, arrows.meta, fit}
+\tikzset{
+  %% 箱（文字を入れる四角）と、伸び縮みするグルー（ばね）
+  tex box/.style  = {draw=ink, fill=panel, line width=1\kkbunit, minimum height=40\kkbunit, inner sep=0pt},
+  tex glue/.style = {draw=#1, line width=1.6\kkbunit,
+                     decorate, decoration={zigzag, segment length=8\kkbunit, amplitude=5\kkbunit,
+                                           pre length=4\kkbunit, post length=4\kkbunit}},
+  tex glue/.default = clay,
+  %% 図の中の小さな字
+  fig label/.style = {font=\sffamily\kkbfontsize{20/1.2}, text=ink, inner sep=0pt},
+}
+
+%% 1枚ぶんの絵のページ
+%%   \begin{canvaspage}[<フレームのオプション>]…\end{canvaspage}
+%%       用紙と同じ大きさの TikZ（1 = \kkbunit、原点は左下、960×540）で描く。ページ番号は出さない
+\NewDocumentEnvironment{canvaspage}{O{} +b}{%
+  \setbeamertemplate{background canvas}{%
+    \begin{tikzpicture}[x=\kkbunit, y=\kkbunit]
+      \useasboundingbox (0,0) rectangle (960,540);
+      \fill[surface] (0,0) rectangle (960,540);
+      #2
+    \end{tikzpicture}}%
+  \begin{frame}[plain, #1]\end{frame}}{}
+
+%% 扉と同じ組み方のページ（左上に小見出し、左に大きな題、右に色の正方形に入れた絵）。問いと結びに使う。
+%% 寸法は ivory の章の扉と同じ（正方形は 348、上端から 96、右余白にそろえる。絵は正方形の 74%。題の欄は 420）。
+%% 小見出しは正方形の上端にそろえ、題は正方形の上下の中央にそろえる
+%%   \artpage[<フレームのオプション>]{<正方形の色>}{<絵>}{<小見出し>}{<題>}
+\NewDocumentCommand\artpage{O{} m m m m}{%
+  \begin{canvaspage}[#1]
+    \node[anchor=north east, inner sep=0pt, fill=#2, rounded corners=16\kkbunit,
+          minimum width=348\kkbunit, minimum height=348\kkbunit] (art) at (888,444) {};
+    \node[inner sep=0pt] at (art.center) {\includegraphics[width=257\kkbunit, height=257\kkbunit, keepaspectratio]{#3}};
+    \node[anchor=north west, inner sep=0pt, text=ink, font=\ttfamily\kkbfontsize{20/1.2}] at (72,444) {#4};
+    \node[anchor=west, inner sep=0pt, text=ink, align=left, text width=420\kkbunit,
+          font=\rmfamily\kkbweight{medium}\kkbphrasebreak\kkbfontsize{64/1.12}] at (72,270) {#5};
+  \end{canvaspage}}

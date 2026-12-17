@@ -1,0 +1,139 @@
+% color の検査。役割の色を xcolor から読み出し、16 進の値で照合する。
+% 地と本文の文字の色は、ページを画像にして tools/test-color.sh が照合する（各ページの
+% 期待値は KKBG 行に出す）。
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{geometry/paper=16:9}
+\input{fonttest-lib}
+\makeatletter
+% \expectcolor{ラベル}{色名}{16進}: 色名の値を HTML 形式で照合する
+\newcommand\kkb@html[2]{\extractcolorspecs{#1}\kkb@m\kkb@s\convertcolorspec{\kkb@m}{\kkb@s}{HTML}#2}
+\newcommand\expectcolor[3]{\kkb@html{#2}\kkb@got\directlua{kkb.eq('#1 #2', '\kkb@got', '#3')}}
+% \expectmix{ラベル}{色名}{16進A}{割合}{16進B}: A!割合!B と同じ値かを照合する（混色の検算）
+\newcommand\expectmix[5]{%
+  \definecolor{kkb@a}{HTML}{#3}\definecolor{kkb@b}{HTML}{#5}\colorlet{kkb@ref}{kkb@a!#4!kkb@b}%
+  \kkb@html{kkb@ref}\kkb@want\kkb@html{#2}\kkb@got
+  \directlua{kkb.eq('#1 #2', '\kkb@got', '\kkb@want')}}
+% 各ページの地と本文の文字の期待値（tools/test-color.sh がページの画像で照合する）。
+% 地は左上の隅、文字はページ中央に置いた \rule（本文の文字の色で塗られる）で測る
+\newcommand\expectbg[2]{\typeout{KKBG \the\c@page\space #1 #2}\par\rule{\linewidth}{5cm}}
+\makeatother
+
+% ---- 1. 既定の配色（白地）-------------------------------------------------
+\expectcolor{default}{ink}{1A1A1A}
+\expectcolor{default}{surface}{FFFFFF}
+\expectcolor{default}{accent}{2D609E}
+\expectmix{default}{accentsoft}{2D609E}{12}{FFFFFF}
+\expectmix{default}{accentstrong}{2D609E}{70}{1A1A1A}
+\expectmix{default}{infostrong}{1A7A8A}{70}{1A1A1A}
+\expectmix{default}{muted}{1A1A1A}{65}{FFFFFF}
+
+% ---- 2. 役割の値を変える（白地・黒地の両方）と、派生の色が追随する --------------
+\kkbeamersetup{color={accent=E91E63}}
+\expectcolor{both}{accent}{E91E63}
+\expectmix{both}{accentsoft}{E91E63}{12}{FFFFFF}
+\kkbeamersetup{color/scheme=dark}
+\expectcolor{both dark}{accent}{E91E63}
+\expectcolor{both dark}{ink}{F2F2F0}
+\expectcolor{both dark}{surface}{1A1A1A}
+\expectmix{both dark}{accentsoft}{E91E63}{22}{1A1A1A}
+\expectcolor{both dark}{info}{5BC4D8}
+\expectmix{both dark}{infostrong}{5BC4D8}{70}{F2F2F0}
+\kkbeamersetup{color/scheme=light}
+\expectcolor{back to light}{ink}{1A1A1A}
+
+% ---- 3. 白地だけ・黒地だけの値 -----------------------------------------------
+\kkbeamersetup{color={light={info=111111}, dark={info=EEEEEE}}}
+\expectcolor{light only}{info}{111111}
+\expectmix{light only}{infostrong}{111111}{70}{1A1A1A}
+\kkbeamersetup{color/scheme=dark}
+\expectcolor{dark only}{info}{EEEEEE}
+\expectmix{dark only}{infostrong}{EEEEEE}{70}{F2F2F0}
+\kkbeamersetup{color/scheme=light}
+
+% ---- 4. 色を足す（# 付きの 16 進、足した色から作る色）----------------------------
+\kkbeamersetup{color={brand=#123456, brandsoft=brand!30!surface}}
+\expectcolor{added}{brand}{123456}
+\expectmix{added}{brandsoft}{123456}{30}{FFFFFF}
+
+% ---- 5. 配色の切り替え（足した色は残る）----------------------------------------
+\kkbeamersetup{color/palette=texconf2026}
+\expectcolor{texconf}{accent}{29AEA7}
+\expectcolor{texconf}{accentstrong}{10706B}
+\expectcolor{texconf}{info}{605878}
+\expectcolor{texconf}{infostrong}{605878}
+\expectcolor{texconf keeps}{brand}{123456}
+\kkbeamersetup{color/scheme=dark}
+\expectcolor{texconf dark}{accent}{29AEA7}
+\expectcolor{texconf dark}{surface}{141413}
+\expectcolor{texconf dark}{accentsoft}{0D4A47}
+\expectcolor{texconf dark}{highlight}{FFC000}
+\expectcolor{texconf dark}{infostrong}{C3B5F0}
+\kkbeamersetup{color/palette=kkbookmaker}
+\expectcolor{kkbookmaker dark}{surface}{0F1F3D}
+\expectcolor{kkbookmaker dark}{accent}{AEE55A}
+\expectcolor{kkbookmaker dark}{info}{5BC4D8}
+\expectcolor{kkbookmaker dark}{infostrong}{E0F7FA}
+\kkbeamersetup{color/scheme=light}
+\expectcolor{kkbookmaker}{accent}{8ECB3A}
+\expectcolor{kkbookmaker}{line}{C2E890}
+\expectcolor{kkbookmaker}{infostrong}{1A7A8A}
+
+% ---- 6. 自分の配色（default の上に重ねる）---------------------------------------
+\kkbNewColorPalette{mine}{accent=E91E63}
+\kkbeamersetup{color/palette=mine}
+\expectcolor{mine}{accent}{E91E63}
+\expectmix{mine}{accentsoft}{E91E63}{12}{FFFFFF}
+\expectcolor{mine}{ink}{1A1A1A}
+\kkbeamersetup{color/scheme=dark}
+\expectmix{mine dark}{accentsoft}{E91E63}{22}{1A1A1A}
+\kkbeamersetup{color={scheme=light, palette=default}}
+
+% ---- 7. 自分で書いた \colorlet は、色の設定が変わるまで残る ------------------------
+\colorlet{accent}{red}
+\kkbeamersetup{font/size=22}
+\expectcolor{raw after font}{accent}{FF0000}
+\kkbeamersetup{geometry/head=0}
+\expectcolor{raw after geometry}{accent}{FF0000}
+\kkbeamersetup{color/scheme=light}
+\expectcolor{raw after same scheme}{accent}{FF0000}
+\kkbeamersetup{color/accent=00FF00}
+\expectcolor{color setting wins}{accent}{00FF00}
+\kkbeamersetup{color/palette=default}
+
+\begin{document}
+% ---- 8. フレーム単位と本文中の切り替え（背景はページの画像で照合）----------------
+\begin{frame}{1 light}
+  \expectcolor{frame light}{ink}{1A1A1A}\expectbg{FFFFFF}{1A1A1A}
+\end{frame}
+\begin{frame}[kkb={color/scheme=dark}]{2 dark}
+  \expectcolor{frame dark}{ink}{F2F2F0}\expectbg{1A1A1A}{F2F2F0}
+\end{frame}
+\begin{frame}{3 back}
+  \expectcolor{frame back}{ink}{1A1A1A}\expectbg{FFFFFF}{1A1A1A}
+\end{frame}
+\colorlet{accent}{red}
+\begin{frame}[kkb={geometry/margin={left=80}}]{4 raw}
+  \expectcolor{raw in frame}{accent}{FF0000}\expectbg{FFFFFF}{1A1A1A}
+\end{frame}
+\begin{frame}{5 raw kept}
+  \expectcolor{raw after frame}{accent}{FF0000}\expectbg{FFFFFF}{1A1A1A}
+\end{frame}
+\kkbeamersetup{color/scheme=dark}
+\begin{frame}{6 body dark}
+  \expectcolor{body dark}{accent}{7FA8D6}\expectbg{1A1A1A}{F2F2F0}
+\end{frame}
+\begin{frame}[kkb={color/beamer=false}]{7 beamer=false}
+  \expectcolor{beamer false}{ink}{F2F2F0}\expectbg{FFFFFF}{000000}
+\end{frame}
+\begin{frame}{8 dark again}
+  \expectbg{1A1A1A}{F2F2F0}
+\end{frame}
+\begin{frame}[kkb={color/palette=texconf2026}]{9 texconf dark}
+  \expectcolor{frame palette}{surface}{141413}\expectbg{141413}{FAF9F5}
+\end{frame}
+\begin{frame}{10 back}
+  \expectcolor{frame palette back}{surface}{1A1A1A}\expectbg{1A1A1A}{F2F2F0}
+  \directlua{kkb.summary()}
+\end{frame}
+\end{document}

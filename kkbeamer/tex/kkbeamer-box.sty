@@ -1,0 +1,392 @@
+%% kkbeamer-box.sty — テキストボックスの型（tcolorbox）
+%%
+%% 型は tcolorbox のスタイルに名前を付けたもの。箱の形（余白・角丸・タイトルの置き方）も
+%% 飾り（overlay / underlay の TikZ のコード）も、tcolorbox のキーで書く。
+%%
+%% ■ 命令
+%%   \kkbNewBox[<初期化のキー>]{<名前>}{<tcolorbox のキー>}
+%%       環境 <名前> を作る。\begin{<名前>}[<キー>] … \end{<名前>}。タイトルは title=...
+%%       同じ名前でもう一度書くと型を作り直す（環境はそのまま、中身のスタイルだけ替わる）
+%%       初期化のキーは \NewTColorBox の最初の [ ] と同じ（auto counter など）
+%%   \kkbNewInlineBox{\<命令>}{<tcolorbox のキー>}
+%%       行の中に置く箱（チップなど）。\<命令>[<キー>]{<文字>}
+%%   \begin{kkbgrid}[<tcbraster のキー>, every box={<tcolorbox のキー>}] … \end{kkbgrid}
+%%       箱を横に並べ、行ごとに高さを揃える（既定は3列。既定はスタイル kkb grid）
+%%       every box は並べた箱すべてに足すキー。型のスタイルの後、箱ごとのキーの前に効く
+%%
+%% ■ スタイル（tcolorbox のキー）
+%%   kkb box         すべての型の土台（色は役割の色名、寸法は \kkbunit）
+%%   phrase break=true|false  題と中身で和文を文節の切れ目でだけ折り返す（土台で true）
+%%   kkb <名前>      \kkbNewBox で作った型。\begin{tcolorbox}[kkb card] のようにも使える
+%%   icon=<画像>    箱に絵を置く。icon position=top（頭。既定）/ left（題の左。題がなければ中身の左）、
+%%                  icon size（高さ、既定 88 単位）、icon gap（絵と次の行・題の間、既定 24 単位）、
+%%                  icon width（left のときの絵の欄の幅。既定は絵の幅）
+%%
+%% ■ 行の中の絵
+%%   \kkbicon[<高さ>]{<画像>}   絵の中心を字の中心にそろえて置く（既定の高さ 1.5em）
+%%
+%% ■ キー（\kkbeamersetup{ box = { <名前> = {<tcolorbox のキー>} } }）
+%%   型に tcolorbox のキーを足す。base は土台（kkb box）に足す。プリアンブルか本文中で書く
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesExplPackage{kkbeamer-box}{2026-12-17}{0.1.0}
+  {kkbeamer: text box templates on tcolorbox}
+
+\RequirePackage [ most ] { tcolorbox }
+
+\keys_define:nn { kkbeamer }
+  { box .code:n = \keys_set:nn { kkbeamer / box } {#1} }
+\keys_define:nn { kkbeamer / box }
+  {
+    base .code:n = \tcbset { kkb~box/.append~style = {#1} } ,
+    unknown .code:n =
+      \exp_args:Ne \tcbset
+        { kkb~\l_keys_key_str /.append~style = { \exp_not:n {#1} } } ,
+  }
+
+\seq_new:N \g__kkbeamer_box_seq
+
+%% 型の環境のキーは「型のスタイル → kkbgrid の every box → 箱ごとのキー」の順に効く
+\NewDocumentCommand \kkbNewBox { O{} m +m }
+  {
+    \tcbset { kkb~#2/.style = { kkb~box , #3 } }
+    \seq_if_in:NnF \g__kkbeamer_box_seq {#2}
+      {
+        \seq_gput_right:Nn \g__kkbeamer_box_seq {#2}
+        \NewTColorBox [ #1 ] {#2} { O{} } { kkb~#2 , kkb@grid@every , ##1 }
+      }
+  }
+
+\NewDocumentCommand \kkbNewInlineBox { m +m }
+  {
+    \exp_args:Ne \tcbset
+      { kkb~\cs_to_str:N #1 /.style = { kkb~box , on~line , \exp_not:n {#2} } }
+    \exp_args:NNne \NewTotalTCBox #1 { O{} +m } { kkb~\cs_to_str:N #1 , \exp_not:n { ##1 } }
+      { \kkbeamer@optical { ##2 } }
+  }
+
+%% 行内の箱の上下: 墨の上下を等しく取ると、ディセンダーのある語は下が重く見える。
+%% 上は大文字の高さ（それより高い字ならその高さ）から測り、ディセンダーは下の余白に
+%% descender trim（既定 .4）の割合だけ食い込ませる（下の見かけの余白が小さくなる）
+\tl_new:N \kkbeamer@desctrim
+\tl_set:Nn \kkbeamer@desctrim { .4 }
+\tcbset { descender~trim /.code = { \tl_set:Nn \kkbeamer@desctrim {#1} } }
+\cs_new_protected:Npn \kkbeamer@optical #1
+  {
+    \hbox_set:Nn \l_tmpa_box {#1}
+    \dim_set:Nn \l_tmpa_dim
+      { \dim_max:nn { \fontcharht \font `H } { \box_ht:N \l_tmpa_box } }
+    \dim_set:Nn \l_tmpb_dim
+      { \dim_max:nn { 0pt } { \box_dp:N \l_tmpa_box - \kkbeamer@desctrim \dimexpr \kvtcb@bottom \relax } }
+    \box_set_ht:Nn \l_tmpa_box { 0pt }
+    \box_set_dp:Nn \l_tmpa_box { 0pt }
+    \tex_vrule:D width 0pt height \l_tmpa_dim depth \l_tmpb_dim
+    \box_use_drop:N \l_tmpa_box
+  }
+
+%% ---------------------------------------------------------------------------
+%% kkbgrid
+%%   [ ] には tcbraster のキーと every box={<tcolorbox のキー>} を書く。
+%%   every box: 並べた箱すべてに足すキー。tcolorbox の raster every box は型のスタイルより
+%%   先に効く（型が勝つ）ので、型のキー（fontupper、icon size、余白など）を変えられない。
+%%   every box は型のスタイルの後、箱ごとのキーの前に効く。何度書いてもよい（足していく）。
+%%   \kkbNewBox で作った型でない箱（\begin{tcolorbox}[…]）には、箱のキーの後に効く。
+%%   段の頭（beamer の column の先頭など、上に見える物が無いところ）では、前の空き
+%%   （raster before skip）を入れない。単独の箱の kkb skip と同じ扱い。
+%% ---------------------------------------------------------------------------
+\tl_new:N   \l__kkbeamer_box_grid_every_tl
+\tl_new:N   \l__kkbeamer_box_grid_raster_tl
+\tl_new:N   \l__kkbeamer_box_grid_head_tl
+\bool_new:N \l__kkbeamer_box_grid_pending_bool
+\keys_define:nn { kkbeamer / grid }
+  { every~box .code:n = \tl_put_right:Nn \l__kkbeamer_box_grid_every_tl { , #1 } }
+
+%% 箱のキーを処理する途中で呼ぶ（型の環境では型のスタイルの直後、ほかの箱では最後）。
+%% 1つの箱で1回だけ効く
+\tcbset
+  {
+    kkb@grid@every/.code =
+      {
+        \bool_if:NT \l__kkbeamer_box_grid_pending_bool
+          {
+            \bool_set_false:N \l__kkbeamer_box_grid_pending_bool
+            \exp_args:NV \tcbset \l__kkbeamer_box_grid_every_tl
+          }
+      } ,
+  }
+
+\NewDocumentEnvironment { kkbgrid } { O{} }
+  {
+    \tl_clear:N \l__kkbeamer_box_grid_every_tl
+    \keys_set_known:nnN { kkbeamer / grid } {#1} \l__kkbeamer_box_grid_raster_tl
+    \__kkbeamer_box_grid_head:
+    \use:e
+      {
+        \exp_not:N \begin{tcbraster}
+          [ kkb~grid ,
+            \exp_not:V \l__kkbeamer_box_grid_raster_tl ,
+            \exp_not:V \l__kkbeamer_box_grid_head_tl ]
+      }
+    %% この並びの箱（1つ下の層）だけに every box を渡す。tcbraster と同じ層の仕組みを使う
+    \tl_if_empty:NF \l__kkbeamer_box_grid_every_tl
+      {
+        \exp_args:Ne \tcbset
+          {
+            every~box~on~layer~\int_eval:n { \c@tcblayer + 1 } /.append~code =
+              {
+                \exp_not:n
+                  {
+                    \bool_set_true:N \l__kkbeamer_box_grid_pending_bool
+                    \tcbset@late@options { kkb@grid@every }
+                  }
+              }
+          }
+      }
+  }
+  { \end{tcbraster} }
+
+%% 段の頭なら前の空きを 0 にする（beamer の columns[T] が入れる -1ex も打ち消す）
+\cs_new_protected:Npn \__kkbeamer_box_grid_head:
+  {
+    \tl_clear:N \l__kkbeamer_box_grid_head_tl
+    \par
+    \bool_lazy_and:nnT
+      { \mode_if_vertical_p: }
+      { \int_compare_p:nNn { \lua_now:n { tex.sprint(kkbeamer.list_has_ink()) } } = 0 }
+      {
+        \dim_compare:nNnT { \tex_lastskip:D } < { 0pt } { \tex_vskip:D - \tex_lastskip:D }
+        \tl_set:Nn \l__kkbeamer_box_grid_head_tl { raster~before~skip = 0pt }
+      }
+  }
+
+%% ---------------------------------------------------------------------------
+%% 絵（icon= と \kkbicon）
+%%   字の中心: 和文の字の箱（漢）の上端と下端の中点。基線からの高さ（和文の JFM で .38 字ほど）。
+%%   行の中の絵 \kkbicon はこの高さに絵の中心を置くので、tblr の valign=m でも字とそろう。
+%%   icon position=left は、文字の塊（題か中身）の箱の上端と下端の中点に絵の中心を置く。
+%%   和文の行の箱は字の箱と同じ高さなので、1行の和文なら \kkbicon と同じ高さになる。
+%%   中身で字の大きさを変えても、その行の箱に合わせてそろう。
+%% ---------------------------------------------------------------------------
+\box_new:N \l__kkbeamer_box_icon_box
+\box_new:N \l__kkbeamer_box_icon_text_box
+\dim_new:N \l__kkbeamer_box_icon_dim
+\tl_new:N  \kkbeamer@iconfile
+\tl_new:N  \kkbeamer@iconpos
+\tl_new:N  \kkbeamer@iconwidth
+
+%% 今の字の「字の中心」の高さ（基線から）
+\cs_new_protected:Npn \__kkbeamer_box_text_center:N #1
+  {
+    \hbox_set:Nn \l_tmpa_box { 漢 }
+    \dim_set:Nn #1 { ( \box_ht:N \l_tmpa_box - \box_dp:N \l_tmpa_box ) / 2 }
+  }
+
+%% \kkbicon[<高さ>]{<画像>}: 行の中に、字の中心に上下をそろえて絵を置く。
+%% 高さは単位なしなら単位、単位付きならその寸法（既定 1.5em）
+\NewDocumentCommand \kkbicon { O{1.5em} m }
+  {
+    \kkbeamer_to_dim:Nn \l__kkbeamer_box_icon_dim {#1}
+    \hbox_set:Nn \l__kkbeamer_box_icon_box
+      { \includegraphics [ height = \l__kkbeamer_box_icon_dim ] {#2} }
+    \__kkbeamer_box_text_center:N \l__kkbeamer_box_icon_dim
+    \box_move_up:nn
+      { \l__kkbeamer_box_icon_dim - \box_ht:N \l__kkbeamer_box_icon_box / 2 }
+      { \box_use_drop:N \l__kkbeamer_box_icon_box }
+  }
+
+%% icon= を受けたら、箱のキーを読み終えた後で（late options）置き方を決める。1つの箱で1回だけ
+\cs_new_protected:Npn \kkbeamer@icon@register
+  {
+    \tl_if_exist:NF \tcb@lateoptions@hook { \tl_set:Nn \tcb@lateoptions@hook { } }
+    \tl_if_in:NnF \tcb@lateoptions@hook { kkb@icon@place }
+      { \tcbset@late@options { kkb@icon@place } }
+  }
+\tcbset
+  {
+    kkb@icon@place/.code =
+      {
+        \tl_if_blank:VF \kkbeamer@iconfile
+          {
+            \str_if_eq:VnTF \kkbeamer@iconpos { left }
+              {
+                %% 題が帯（\kvtcb@title）か中身（attach title to upper の \tcbtitletext）にあれば
+                %% 題を、なければ中身を包む
+                \tl_if_empty:NTF \kvtcb@title
+                  {
+                    \tl_if_empty:NTF \tcbtitletext
+                      {
+                        \tcbset
+                          {
+                            before~upper~pre = { \__kkbeamer_box_icon_row_begin: } ,
+                            after~upper~app  = { \__kkbeamer_box_icon_row_end: } ,
+                          }
+                      }
+                      { \__kkbeamer_box_icon_wrap_title:N \tcbtitletext }
+                  }
+                  { \__kkbeamer_box_icon_wrap_title:N \kvtcb@title }
+              }
+              { \tcbset { before~upper~pre = { \__kkbeamer_box_icon_top: } } }
+          }
+      } ,
+  }
+
+\cs_new_protected:Npn \__kkbeamer_box_icon_top:
+  {
+    \includegraphics [ height = \kkbeamer@iconsize ] { \kkbeamer@iconfile }
+    \par \nointerlineskip \vspace { \kkbeamer@icongap }
+  }
+
+\cs_new_protected:Npn \__kkbeamer_box_icon_wrap_title:N #1
+  { \tl_set:Ne #1 { \exp_not:N \__kkbeamer_box_icon_left:n { \exp_not:V #1 } } }
+
+%% 絵を作り、残りの幅（\l__kkbeamer_box_icon_dim）を求める
+\cs_new_protected:Npn \__kkbeamer_box_icon_make:
+  {
+    \hbox_set:Nn \l__kkbeamer_box_icon_box
+      { \includegraphics [ height = \kkbeamer@iconsize ] { \kkbeamer@iconfile } }
+    %% icon width があれば、その幅の欄の左に置く（絵の幅が違っても題の書き出しがそろう）
+    \tl_if_blank:VF \kkbeamer@iconwidth
+      {
+        \hbox_set_to_wd:Nnn \l__kkbeamer_box_icon_box { \kkbeamer@iconwidth }
+          { \box_use_drop:N \l__kkbeamer_box_icon_box \tex_hss:D }
+      }
+    \dim_set:Nn \l__kkbeamer_box_icon_dim
+      { \linewidth - \box_wd:N \l__kkbeamer_box_icon_box - \kkbeamer@icongap }
+  }
+%% 文字の塊（\l__kkbeamer_box_icon_text_box、基線は最後の行）の左に絵を置いた横の箱を出す
+\cs_new_protected:Npn \__kkbeamer_box_icon_place:
+  {
+    \hbox:n
+      {
+        \box_move_up:nn
+          {
+            ( \box_ht:N \l__kkbeamer_box_icon_text_box - \box_dp:N \l__kkbeamer_box_icon_text_box ) / 2
+            - \box_ht:N \l__kkbeamer_box_icon_box / 2
+          }
+          { \box_use_drop:N \l__kkbeamer_box_icon_box }
+        \skip_horizontal:n { \kkbeamer@icongap }
+        \box_use_drop:N \l__kkbeamer_box_icon_text_box
+      }
+  }
+%% 題の左に絵（題の字・揃えはそのまま引き継ぐ）
+\cs_new_protected:Npn \__kkbeamer_box_icon_left:n #1
+  {
+    \__kkbeamer_box_icon_make:
+    \vbox_set:Nn \l__kkbeamer_box_icon_text_box
+      {
+        \dim_set_eq:NN \hsize \l__kkbeamer_box_icon_dim
+        \dim_set_eq:NN \linewidth \hsize
+        \parindent = 0pt
+        #1 \par
+      }
+    \__kkbeamer_box_icon_place:
+  }
+%% 中身の左に絵（before upper / after upper で中身を包む）
+\cs_new_protected:Npn \__kkbeamer_box_icon_row_begin:
+  {
+    \__kkbeamer_box_icon_make:
+    \vbox_set:Nw \l__kkbeamer_box_icon_text_box
+      \dim_set_eq:NN \hsize \l__kkbeamer_box_icon_dim
+      \dim_set_eq:NN \linewidth \hsize
+  }
+\cs_new_protected:Npn \__kkbeamer_box_icon_row_end:
+  {
+    \par
+    \vbox_set_end:
+    \par
+    \__kkbeamer_box_icon_place:
+  }
+\ExplSyntaxOff
+
+%% 箱の前後の空き。tcolorbox の beforeafter skip balanced と同じ計算で、
+%% その縦のリストにまだ見える物（高さのある箱や罫線）が無いときは前の空きを入れない。
+%% beamer の column は先頭で空の段落を始めるので、tcolorbox の \lastnodetype=-1 の
+%% 判定だけでは段の頭にも空きが入ってしまうため。
+%% フレームの先頭と末尾の空きは geometry/trim が取り除く。
+\directlua{
+  kkbeamer = kkbeamer or {}
+  local HLIST, VLIST, RULE = node.id("hlist"), node.id("vlist"), node.id("rule")
+  function kkbeamer.list_has_ink()
+    local top = tex.nest.top
+    local n = top and top.head and top.head.next
+    while n do
+      local id = n.id
+      if (id == HLIST or id == VLIST or id == RULE) and n.height + n.depth > 0 then return 1 end
+      n = n.next
+    end
+    return 0
+  end
+}
+\tcbset{
+  kkb skip/.style = {
+    before = {%
+      \ifnum\lastnodetype=-1\relax\else
+        \par
+        \ifvmode
+          \ifnum\directlua{tex.sprint(kkbeamer.list_has_ink())}=0
+            %% 段の頭。beamer の columns[T] が入れる -1ex も打ち消して、箱の上端を段の上端にそろえる
+            \ifdim\lastskip<\z@\vskip-\lastskip\fi
+          \else
+            \iftcb@minipage
+              \ifdim\parskip>\z@\relax\addvspace{-\parskip}\fi
+            \else\ifdim\prevdepth<\z@\relax
+              \addvspace{\glueexpr#1-\parskip}%
+            \else\ifdim\prevdepth>.3\baselineskip\relax
+              \addvspace{\glueexpr#1-\parskip}%
+            \else
+              \addvspace{\glueexpr#1+.3\baselineskip-\prevdepth-\parskip}%
+            \fi\fi\fi
+          \fi
+          \nointerlineskip
+        \fi
+      \fi
+      \lineskip\z@skip\noindent},
+    after = {%
+      \tcb@parfillskip@check\par
+      \ifvmode\prevdepth=.3\baselineskip\addvspace{\glueexpr#1-\parskip}\fi},
+  },
+}
+
+%% 土台。色は役割の色名、寸法は \kkbunit（用紙に追随する）
+\tcbset{
+  kkb box/.style = {
+    enhanced, boxsep=0pt,
+    left=16\kkbunit, right=16\kkbunit, top=12\kkbunit, bottom=12\kkbunit,
+    arc=8\kkbunit, boxrule=1\kkbunit,
+    colback=panel, colframe=line, coltext=ink,
+    colbacktitle=panel, coltitle=ink, fonttitle=\bfseries,
+    kkb skip=12\kkbunit,
+    phrase break,
+  },
+  %% phrase break=true|false  箱の題と中身で、和文を文節の切れ目でだけ折り返す（\kkbphrasebreak と同じ。
+  %%                          土台で true）。両端揃えの箱では字の間が広がりやすいので false にしてもよい
+  phrase break/.is choice,
+  phrase break/.default = true,
+  phrase break/true/.code = {\kkbphrasebreak},
+  phrase break/false/.code = {\kkbnophrasebreak},
+  %% icon=<画像>  箱に絵を置く。どの型にも足せる: \begin{card}[icon=images/x, title=...]
+  %%   icon position=top   中身の頭（番号やタイトルより上。既定）。icon gap は絵と次の行の間
+  %%   icon position=left  題の左（題がなければ中身の左）。絵の中心を文字の塊の中心にそろえる。
+  %%                       絵の高さと間も左向きの既定（icon size=2em、icon gap=.6em。em は題の字）にする。
+  %%                       変えるときは icon position の後に icon size / icon gap を書く
+  %%   icon size（絵の高さ。既定 88 単位）、icon gap（既定 24 単位）
+  %%   icon width  left のときの絵の欄の幅（既定は絵の幅）。絵は欄の左に置く。並べた箱で題の書き出しをそろえる
+  kkb icon size/.store in = \kkbeamer@iconsize,
+  icon width/.store in = \kkbeamer@iconwidth,
+  kkb icon gap/.store in = \kkbeamer@icongap,
+  icon size/.style = {kkb icon size={#1}},
+  icon gap/.style = {kkb icon gap={#1}},
+  icon size = 88\kkbunit, icon gap = 24\kkbunit,
+  icon/.code = {\def\kkbeamer@iconfile{#1}\kkbeamer@icon@register},
+  icon position/.is choice,
+  icon position/top/.code = {\def\kkbeamer@iconpos{top}},
+  icon position/left/.style = {kkb icon position@left, icon size=2em, icon gap=.6em},
+  kkb icon position@left/.code = {\def\kkbeamer@iconpos{left}},
+  icon position = top,
+  %% kkbgrid の既定（3列、行ごとに高さを揃える）。\tcbset{kkb grid/.append style={...}} で変えられる
+  kkb grid/.style = {
+    raster columns=3, raster equal height=rows,
+    raster column skip=16\kkbunit, raster row skip=16\kkbunit,
+    raster before skip=12\kkbunit, raster after skip=12\kkbunit,
+  },
+}
+\endinput

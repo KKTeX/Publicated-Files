@@ -1,0 +1,83 @@
+% kkbeamer-font の検査。書体（欧文・和文の実フォント名）と文字サイズ・行送りを照合する。
+% 用紙 powerpoint（960×540bp）、design-width 960 なので 1 単位 = 1bp。
+% 各項目を log に「KKTEST PASS/FAIL ...」として出す（tools/test-font.sh が集計）。
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{
+  geometry/paper = powerpoint,
+  font = {
+    preset = source,
+    size = 22,
+    sizes = {LARGE = 40},
+    family = {
+      display = {
+        latin = SourceSans3, latin-options = {Extension=.otf, UprightFont=*-Light, BoldFont=*-Semibold},
+        ja = HaranoAjiGothic-Light.otf,
+      },
+    },
+  },
+}
+
+\input{fonttest-lib}
+\newcommand\size[3]{{#1\expectsize{#2}{#3}}}
+
+\begin{document}
+
+% 1. 文書全体の設定: size=22, scale=1.2（既定）, LARGE だけ 40 に固定
+\begin{frame}{f1}
+  \expectsize{f1 normalsize}{22}\expectbs{f1 normalsize}{33}\expectzw{f1 normalsize}{22}
+  \size{\tiny}{f1 tiny}{12.1}
+  \size{\scriptsize}{f1 scriptsize}{15.4}
+  \size{\footnotesize}{f1 footnotesize}{17.6}
+  \size{\small}{f1 small}{19.8}
+  \size{\large}{f1 large}{26.4}
+  {\large\expectbs{f1 large}{33}}
+  \size{\Large}{f1 Large}{31.68}
+  \size{\LARGE}{f1 LARGE(fixed)}{40}
+  \size{\huge}{f1 huge}{45.61920}
+  \size{\Huge}{f1 Huge}{54.743040}
+  本文 Body \expectfont{f1 body}{SourceSans3-Regular}{HaranoAjiGothic-Regular}
+  {\bfseries 太字 Bold \expectfont{f1 bold}{SourceSans3-Bold}{HaranoAjiGothic-Bold}}
+  {\itshape Italic \expectfont{f1 italic}{SourceSans3-It}{HaranoAjiGothic-Regular}}
+  {\rmfamily 明朝 Serif \expectfont{f1 serif}{SourceSerif4-Regular}{HaranoAjiMincho-Regular}}
+  {\rmfamily\bfseries 明朝 Serif \expectfont{f1 serif bold}{SourceSerif4-Bold}{HaranoAjiMincho-Bold}}
+  {\ttfamily 等幅 mono \expectfont{f1 mono}{SourceCodePro-Regular}{HaranoAjiGothic-Regular}}
+  {\kkbfamily{display}見出し Display \expectfont{f1 display}{SourceSans3-Light}{HaranoAjiGothic-Light}}
+  {\kkbfamily{serif}明朝 \expectfont{f1 kkbfamily serif}{SourceSerif4-Regular}{HaranoAjiMincho-Regular}}
+  $x$\directlua{kkb.contains('f1 math font', '\luaescapestring{\fontname\textfont2}', 'latinmodern-math')}
+\end{frame}
+
+% 2. フレーム単位の上書き
+\begin{frame}[kkb={font={size=30, scale=1.5, leading=1.2}}]{f2}
+  \expectsize{f2 normalsize}{30}\expectbs{f2 normalsize}{36}
+  \size{\large}{f2 large}{45}
+  \size{\LARGE}{f2 LARGE(fixed)}{40}
+\end{frame}
+
+% 3. 次のフレームでは元に戻る
+\begin{frame}{f3}
+  \expectsize{f3 normalsize}{22}\expectbs{f3 normalsize}{33}
+  \size{\large}{f3 large}{26.4}
+\end{frame}
+
+% 4. 本文中の設定は以降のフレームすべてに効く。単位付きは実寸
+\kkbeamersetup{font={size=10mm, leading=1.2, sizes={LARGE=auto}}}
+\begin{frame}{f4}
+  \expectsize{f4 normalsize}{10 * 72 / 25.4}\expectbs{f4 normalsize}{12 * 72 / 25.4}
+  \size{\LARGE}{f4 LARGE(auto)}{10 * 72 / 25.4 * 1.728}
+\end{frame}
+\begin{frame}{f5}
+  \expectsize{f5 normalsize}{10 * 72 / 25.4}
+\end{frame}
+
+% 6. 任意の大きさ
+\kkbeamersetup{font={size=22, leading=1.5}}
+\begin{frame}{f6}
+  {\kkbfontsize{50}\expectsize{f6 kkbfontsize}{50}\expectbs{f6 kkbfontsize}{75}\expectzw{f6 kkbfontsize}{50}}
+  {\kkbfontsize{50}[1]\expectbs{f6 kkbfontsize leading=1}{50}}
+  {\kkbfontsize{12mm}\expectsize{f6 kkbfontsize mm}{12 * 72 / 25.4}}
+  \expectsize{f6 normalsize}{22}
+\end{frame}
+
+\directlua{kkb.summary()}
+\end{document}
