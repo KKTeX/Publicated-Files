@@ -1,5 +1,9 @@
 -- kkbeamer-heading.lua — 見出しの部品の自然な幅と行の数を測る（kkbeamer-heading.sty から読む）
 --
+-- Copyright (c) 2026 Kosei Kawaguchi (a.k.a. KKTeX)
+-- Released under the MIT License (see LICENSE.md)
+-- kkbeamer v0.1.0 (2026-12-18)
+--
 -- 部品（小見出し・題・副題）は、欄の幅の minipage で一度組み、各行の中身の自然な幅の最大を測る。
 -- その幅の minipage で組み直すので、行を組み直さずに済む（varwidth は行を \unhbox して箱に詰め直すため、
 -- luatexja が和文の約物の空き（「」の後の二分など）をもう一度入れてしまう）。

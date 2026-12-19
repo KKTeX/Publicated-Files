@@ -1,0 +1,61 @@
+% bash tools/build.sh examples/animation-demo.tex
+% 通常は 5 ページ、handout は 4 ページ。どちらも最後まで読める。
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\usepackage{tikz}
+\kkbeamersetup{
+  geometry={paper=16:9,margin=72,valign=middle},
+  color={accent=12695F,info=C45825},
+}
+\setbeamertemplate{navigation symbols}{}
+
+% 5 行 6 列の方眼。2 組目を足しても最初の 15 個は同じ場所に残る。
+\newcommand{\staircase}[1]{%
+  \begin{tikzpicture}[x=12mm,y=12mm]
+    \foreach \y in {1,...,5}{
+      \foreach \x in {1,...,6}{
+        \ifnum\x>\y
+          \fill[#1] (\x,\y) circle (4.5mm);
+        \else
+          \fill[accent] (\x,\y) circle (4.5mm);
+        \fi
+      }
+    }
+  \end{tikzpicture}}
+\newcommand{\steptext}[3]{%
+  \begin{minipage}{.45\linewidth}
+    {\bfseries\color{accent}#1\par}\bigskip
+    {\kkbfontsize{32}\bfseries #2\par}\bigskip
+    {\kkbfontsize{29}#3\par}
+  \end{minipage}\hfill}
+
+\begin{document}
+\begin{frame}
+  \raggedright
+  {\color{accent}\bfseries 数を図で考える\par}\bigskip
+  {\kkbfontsize{48}\bfseries 1 から 5 までの和は？\par}\bigskip
+  {\kkbfontsize{42}\color{accent}$1+2+3+4+5$\par}
+\end{frame}
+
+\kkbeamersetup{animation={transition=fade,overlay=fade,duration=0.4}}
+\begin{frame}
+  \steptext{01}{階段を作る}{下から順に、丸を\\1 個ずつ増やす。}%
+  \begin{minipage}{.53\linewidth}\staircase{panel}\end{minipage}
+\end{frame}
+
+% このフレームに入るときだけ push。2 段目の表示には overlay が効く。
+\begin{frame}[kkb={animation/transition=push}]
+  \steptext{02}{もう一組を逆さに}{%
+    同じ階段を足すと、\\
+    \uncover<2->{\textcolor{info}{5 行 6 列}になる。}}%
+  \begin{minipage}{.53\linewidth}
+    \alt<2->{\staircase{info}}{\staircase{panel}}
+  \end{minipage}
+\end{frame}
+
+\begin{frame}[kkb={animation={transition=wipe,duration=0.55}}]
+  \raggedright
+  {\color{accent}\bfseries 03\quad 長方形の半分をとる\par}\bigskip
+  {\kkbfontsize{42}$1+2+3+4+5=\dfrac{5\times 6}{2}=\textcolor{accent}{15}$\par}
+\end{frame}
+\end{document}

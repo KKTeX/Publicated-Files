@@ -1,0 +1,49 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+gap: 11.3811pt
+textwidth: 386.95746pt
+surface: rgb 0.9804,0.97647,0.96078
+ink: rgb 0.07843,0.07843,0.07451
+accent: rgb 0.85098,0.46667,0.34119
+clay: rgb 0.85098,0.46667,0.34119
+Package fontspec Info: 
+(fontspec)             Font family 'Heuristica(1)' created for font 'Heuristica' with options [Ligatures=TeX,Extension = .otf,UprightFont = *-Regular,BoldFont = *-Bold,ItalicFont = *-Italic,BoldItalicFont = *-BoldItalic,FontFace={mb}{n}{Font=*-Regular},LetterSpace=-1].
+(fontspec)              
+(fontspec)              This font family consists of the following NFSS series/shapes:
+(fontspec)              
+(fontspec)             - (mb/n) with NFSS spec.: <->"[Heuristica-Regular.otf]:mode=node;script=latn;language=dflt;letterspace=-1;+tlig;"
+(fontspec)             -  (mb/sc) with NFSS spec.: <->"[Heuristica-Regular.otf]:mode=node;script=latn;language=dflt;letterspace=-1;+tlig;+smcp;"
+(fontspec)             - 'normal' (m/n) with NFSS spec.: <->"[Heuristica-Regular.otf]:mode=node;script=latn;language=dflt;letterspace=-1;+tlig;"
+(fontspec)             - 'small caps'  (m/sc) with NFSS spec.: <->"[Heuristica-Regular.otf]:mode=node;script=latn;language=dflt;letterspace=-1;+tlig;+smcp;"
+(fontspec)             - 'bold' (b/n) with NFSS spec.: <->"[Heuristica-Bold.otf]:mode=node;script=latn;language=dflt;letterspace=-1;+tlig;"
+(fontspec)             - 'italic' (m/it) with NFSS spec.: <->"[Heuristica-Italic.otf]:mode=node;script=latn;language=dflt;letterspace=-1;+tlig;"
+(fontspec)             - 'bold italic' (b/it) with NFSS spec.: <->"[Heuristica-BoldItalic.otf]:mode=node;script=latn;language=dflt;letterspace=-1;+tlig;"
+Inserting `luaotfload.letterspace' in `pre_linebreak_filter'.
+Inserting `luaotfload.letterspace' in `hpack_filter'.
+Removing  `luaotfload.letterspace' from `pre_linebreak_filter'.
+Removing  `ltj.main' from `pre_linebreak_filter'.
+Removing  `kkbeamer.phrase' from `pre_linebreak_filter'.
+Inserting `luaotfload.letterspace' in `pre_linebreak_filter'.
+Inserting `ltj.main' in `pre_linebreak_filter'.
+Inserting `kkbeamer.phrase' in `pre_linebreak_filter'.
+Removing  `luaotfload.letterspace' from `hpack_filter'.
+Removing  `ltj.main' from `hpack_filter'.
+Removing  `luaotfload.harf.finalize_hlist' from `hpack_filter'.
+Removing  `ltj.create_dir_whatsit' from `hpack_filter'.
+Removing  `add underlines to list' from `hpack_filter'.
+Inserting `luaotfload.letterspace' in `hpack_filter'.
+Inserting `ltj.main' in `hpack_filter'.
+Inserting `luaotfload.harf.finalize_hlist' in `hpack_filter'.
+Inserting `ltj.create_dir_whatsit' in `hpack_filter'.
+Inserting `add underlines to list' in `hpack_filter'. [1
+KKLAYOUT 1 13944820 29834876 16782118 2237616 2237616 1740368 1243120
+] [2
+KKLAYOUT 2 14255228 29834876 16782118 2237616 2237616 1740368 1243120
+]
+surface: rgb 0.07843,0.07843,0.07451
+ink: rgb 0.9804,0.97647,0.96078
+[3
+KKLAYOUT 3 14259330 29834876 16782118 2237616 2237616 1740368 1243120
+]
+***************
+Compilation 1 of test file completed with exit status 0

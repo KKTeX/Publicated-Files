@@ -1,0 +1,24 @@
+% 役割の色が xcolor の色名になり、配色・白地と黒地・1枚だけの上書きに従うこと
+\input{regression-test}
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\setbeamertemplate{navigation symbols}{}
+\kkbNewColorPalette{rose}{accent = C2185B, info = 00897B}
+\newcommand\showcolor[1]{%
+  \extractcolorspecs{#1}\testmodel\testspec\TYPE{#1: \testmodel\space\testspec}}
+\begin{document}
+\START
+\showcolor{ink}\showcolor{surface}\showcolor{accent}
+\kkbeamersetup{color/palette=texconf2026}
+\showcolor{accent}
+\kkbeamersetup{color/scheme=dark}
+\showcolor{ink}\showcolor{surface}
+\kkbeamersetup{color={palette=rose, scheme=light}}
+\showcolor{accent}\showcolor{info}
+\begin{frame}[kkb={color/accent=FF0000}]{Title}
+  \showcolor{accent}
+\end{frame}
+\begin{frame}{Title}
+  \showcolor{accent}
+\end{frame}
+\END

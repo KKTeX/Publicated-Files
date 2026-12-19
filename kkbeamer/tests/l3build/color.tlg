@@ -1,0 +1,20 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+ink: rgb 0.10196,0.10196,0.10196
+surface: rgb 1,1,1
+accent: rgb 0.17647,0.37646,0.61961
+accent: rgb 0.16078,0.68234,0.6549
+ink: rgb 0.9804,0.97647,0.96078
+surface: rgb 0.07843,0.07843,0.07451
+accent: rgb 0.76077,0.09413,0.35686
+info: rgb 0,0.53725,0.48235
+accent: rgb 1,0,0
+[1
+KKLAYOUT 1 15832724 23867907 17900937 1392272 1392272 795584 596688
+]
+accent: rgb 0.76077,0.09413,0.35686
+[2
+KKLAYOUT 2 15832724 23867907 17900937 1392272 1392272 795584 596688
+]
+***************
+Compilation 1 of test file completed with exit status 0

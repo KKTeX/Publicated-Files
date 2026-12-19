@@ -1,0 +1,27 @@
+% 用紙・単位・余白と、フレームごとの上書きが次のフレームで戻ること
+\input{regression-test}
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{geometry = {paper = 16:9, margin = {left = 60, right = 40},
+                           head = 40, foot = 32, title-gap = 24}}
+\setbeamertemplate{navigation symbols}{}
+\begin{document}
+\START
+\TYPE{paper: \the\paperwidth\space x \the\paperheight}
+\TYPE{unit: \the\kkbunit}
+\TYPE{kkbu{10}: \kkbu{10}}
+\TYPE{textwidth: \the\textwidth}
+\begin{frame}{Title}
+  \TYPE{frame bodywidth: \the\kkbbodywidth}
+  \TYPE{frame bodyheight: \the\kkbbodyheight}
+  Body
+\end{frame}
+\begin{frame}[kkb={geometry/margin=30}]{Title}
+  \TYPE{kkb margin=30, bodywidth: \the\kkbbodywidth}
+  Body
+\end{frame}
+\begin{frame}{Title}
+  \TYPE{next frame, bodywidth: \the\kkbbodywidth}
+  Body
+\end{frame}
+\END

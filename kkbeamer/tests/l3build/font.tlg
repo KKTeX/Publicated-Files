@@ -1,0 +1,18 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+\normalsize: 8.34601 / 12.51901pt
+\small: 7.51141 / 11.26712pt
+\large: 10.01521 / 12.51901pt
+\Large: 12.01825 / 15.02281pt
+\normalsize: 9.10474 / 14.56758pt
+\large: 11.38092 / 14.22615pt
+\normalsize: 11.38092 / 18.20947pt
+[1
+KKLAYOUT 1 15586034 23867907 17900937 1392272 1392272 795584 596688
+]
+\normalsize: 9.10474 / 14.56758pt
+[2
+KKLAYOUT 2 15738237 23867907 17900937 1392272 1392272 795584 596688
+]
+***************
+Compilation 1 of test file completed with exit status 0

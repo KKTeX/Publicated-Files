@@ -1,0 +1,15 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+Overfull \hbox (93.2023pt too wide) in paragraph at lines ...
+ [][][]\TU/SourceCodePro(0)/m/n/8.34601 \documentclass{beamer}^^a0%^^a0$^^a0#^^a0&^^a0_^^a0^^^a0~
+ []
+Overfull \hbox (288.49866pt too wide) in paragraph at lines ...
+ [][][]\TU/SourceCodePro(0)/m/n/8.34601 a^^a0long^^a0line^^a0that^^a0is^^a0far^^a0wider^^a0than^^a0the^^a0box^^a0of^^a0one^^a0hundred^^a0and^^a0twenty^^a0points|  
+ []
+Package kkbeamer-code Warning: コードの 1 行目が箱の幅を 93.2pt はみ出しています。code font を小さくするか、行を分けてください on input line ....
+Package kkbeamer-code Warning: コードの 3 行目が箱の幅を 288.5pt はみ出しています。code font を小さくするか、行を分けてください on input line ....
+[1
+KKLAYOUT 1 15832724 23867907 17900937 1392272 1392272 795584 596688
+]
+***************
+Compilation 1 of test file completed with exit status 0

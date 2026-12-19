@@ -1,0 +1,144 @@
+% bash tools/build.sh examples/motion-demo.tex
+% node tools/animation-preview.mjs build/motion-demo.pdf
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\usepackage{tikz}
+\kkbeamersetup{
+  geometry={paper=16:9,margin=64,valign=middle},
+  color={ink=142D33,accent=006C60,info=CF5226,surface=FCFBF7},
+  animation={transition=fade,duration=.55},
+}
+\setbeamertemplate{navigation symbols}{}
+\definecolor{sea}{HTML}{006C60}
+\definecolor{fire}{HTML}{D84C20}
+\definecolor{gold}{HTML}{F8B843}
+\definecolor{night}{HTML}{142D33}
+\definecolor{mist}{HTML}{D4EAE4}
+\newcommand\labeltext[1]{{\kkbfontsize{16}\bfseries\color{sea}#1}}
+\newcommand\chapterline[3]{%
+  \node[anchor=west] at (0,395) {\labeltext{#1\quad / \quad #2}};
+  \node[anchor=west,font=\kkbfontsize{39}\bfseries] at (0,340) {#3};
+  \draw[night!20,line width=.5pt] (0,292)--(832,292);
+}
+\newenvironment{board}{%
+  \begin{tikzpicture}[x=\kkbunit,y=\kkbunit,every node/.style={inner sep=0pt}]
+  \path[use as bounding box] (0,0) rectangle (832,420);
+}{\end{tikzpicture}}
+\newcommand\dotshape[3]{%
+  \begin{tikzpicture}[x=\kkbunit,y=\kkbunit]
+    \fill[#1] (0,0) circle[radius=#2\kkbunit];
+    \node[font=\kkbfontsize{#2}\bfseries,text=white] at (0,0) {#3};
+  \end{tikzpicture}}
+\newcommand\sample[6]{%
+  \node at (#1,#2) {\kkbanimate[#3]{\dotshape{#4}{31}{#5}}};
+  \node[font=\kkbfontsize{18}\bfseries] at (#1,#2-53) {#6};
+}
+\begin{document}
+\begin{frame}
+  \begin{board}
+    \node[anchor=west] at (0,366) {\labeltext{kkbeamer\quad / \quad MOTION STUDIES}};
+    \node[anchor=west,font=\kkbfontsize{68}\bfseries] at (0,239)
+      {\kkbanimatetext[in=rise,stagger=.075,duration=.5]{動きで伝える}};
+    \node[anchor=west,font=\kkbfontsize{22}] at (0,147)
+      {\kkbanimate[in=wipe,delay=.65]{文字、数式、図形にアニメーションを付ける}};
+    \foreach \i in {1,...,5}{
+      \node at (525+48*\i,75+50*\i)
+        {\kkbanimate[in=bounce,duration=.9,delay=.10*\i]{\dotshape{sea!\the\numexpr20*\i\relax!mist}{31}{}}};
+    }
+    \node[anchor=west] at (0,23) {\labeltext{クリックまたは右矢印で進む}};
+  \end{board}
+\end{frame}
+
+\begin{frame}[kkb={animation/transition=push}]
+  \begin{board}
+    \chapterline{01}{ENTRANCE}{少しずつ時間をずらして登場}
+    \sample{104}{216}{in=fade}{sea}{1}{fade}
+    \sample{312}{216}{in=fly,direction=down,delay=.1}{fire}{2}{fly}
+    \sample{520}{216}{in=zoom,delay=.2}{sea}{3}{zoom}
+    \sample{728}{216}{in=bounce,delay=.3,duration=.85}{fire}{4}{bounce}
+    \sample{104}{85}{in=wipe,delay=.4}{fire}{5}{wipe}
+    \sample{312}{85}{in=wheel,delay=.5}{sea}{6}{wheel}
+    \sample{520}{85}{in=swivel,delay=.6}{fire}{7}{swivel}
+    \sample{728}{85}{in=grow-turn,delay=.7}{sea}{8}{grow-turn}
+  \end{board}
+\end{frame}
+
+\begin{frame}[kkb={animation/transition=wipe}]
+  \begin{board}
+    \chapterline{02}{EMPHASIS}{見てほしい部分を強調}
+    \sample{104}{216}{emphasis=pulse,repeat=2,duration=.8}{sea}{1}{pulse}
+    \sample{312}{216}{emphasis=spin,duration=1.4}{fire}{2}{spin}
+    \sample{520}{216}{emphasis=teeter,duration=1.4}{sea}{3}{teeter}
+    \sample{728}{216}{emphasis=color,color=006C60,duration=1.1}{fire}{4}{color}
+    \sample{104}{85}{emphasis=shake,delay=.55,duration=1}{fire}{5}{shake}
+    \sample{312}{85}{emphasis=grow,delay=.55,duration=1}{sea}{6}{grow}
+    \sample{520}{85}{emphasis=wave,delay=.55,duration=1}{fire}{7}{wave}
+    \sample{728}{85}{emphasis=underline,delay=.55,color=D84C20}{sea}{8}{underline}
+  \end{board}
+\end{frame}
+
+\begin{frame}[kkb={animation/transition=cover}]
+  \begin{board}
+    \chapterline{03}{TIMING}{クリックで一段ずつ進める}
+    \node[anchor=west,font=\kkbfontsize{32}\bfseries] at (0,210) {平方完成};
+    \node[anchor=west,font=\kkbfontsize{42}] at (200,210) {$x^2+6x+5$};
+    \node[anchor=west,font=\kkbfontsize{42}] at (200,130)
+      {\kkbanimate[in=wipe,start=click]{$=x^2+6x+\textcolor{fire}{9}-4$}};
+    \node[anchor=west,font=\kkbfontsize{42}] at (200,50)
+      {\kkbanimate[in=rise,emphasis=highlight,color=F8B843,start=click]{$=(x+3)^2-4$}};
+    \node[anchor=west] at (615,50)
+      {\kkbanimate[in=fade,start=after]{\labeltext{ここが頂点の手がかり}}};
+  \end{board}
+\end{frame}
+
+\begin{frame}[kkb={animation/transition=cube}]
+  \begin{board}
+    \chapterline{04}{MOTION PATHS}{同じ始点から、違う軌道で}
+    \foreach \y/\name in {225/line,137/custom,49/wave}{
+      \node[anchor=west] at (0,\y) {\labeltext{\name}};
+      \draw[night!22,dashed] (165,\y)--(797,\y);
+      \draw[night!30] (797,\y) circle[radius=15\kkbunit];
+    }
+    \node at (165,225) {\kkbanimate[path=line,dx=632,duration=2,reverse]{\dotshape{sea}{15}{}}};
+    \node at (165,137) {\kkbanimate[path=custom,route={170/-50,370/20,632/0},duration=2,reverse]{\dotshape{fire}{15}{}}};
+    \node at (165,49) {\kkbanimate[path=wave,dx=632,duration=2,reverse]{\dotshape{night}{15}{}}};
+  \end{board}
+\end{frame}
+
+\begin{frame}
+  \begin{board}
+    \chapterline{05}{MORPH}{同じ図形を次のページへ}
+    \node at (115,143) {\kkbmorph{a}{\dotshape{sea}{48}{A}}};
+    \node at (416,143) {\kkbmorph{b}{\dotshape{fire}{48}{B}}};
+    \node at (717,143) {\kkbmorph{c}{\dotshape{night}{48}{C}}};
+  \end{board}
+\end{frame}
+\begin{frame}[kkb={animation={transition=morph,duration=1.25}}]
+  \begin{board}
+    \chapterline{05}{MORPH}{位置と大きさを変える}
+    \node at (410,138) {\kkbmorph{a}{\dotshape{sea}{112}{A}}};
+    \node at (715,202) {\kkbmorph{b}{\dotshape{fire}{55}{B}}};
+    \node at (125,68) {\kkbmorph{c}{\dotshape{night}{35}{C}}};
+  \end{board}
+\end{frame}
+
+\begin{frame}[kkb={animation/transition=split-out}]
+  \begin{board}
+    \chapterline{06}{OVERLAYS}{PDF のページ送りと組み合わせる}
+    \node[anchor=west,font=\kkbfontsize{44}] at (0,150)
+      {\kkbanimate[in=fade]{$1+2+3+\cdots+n$}};
+    \node[anchor=west,font=\kkbfontsize{44}] at (452,150)
+      {\kkbanimate<2->[in=zoom,emphasis=pulse]{\textcolor{sea}{$=\dfrac{n(n+1)}{2}$}}};
+  \end{board}
+\end{frame}
+
+\begin{frame}[kkb={animation/transition=blinds}]
+  \begin{board}
+    \chapterline{07}{EXIT}{クリックすると順に退場}
+    \sample{104}{172}{out=fly,direction=up}{sea}{1}{fly}
+    \sample{312}{172}{out=spiral,out-start=after}{fire}{2}{spiral}
+    \sample{520}{172}{out=blinds,out-start=after}{sea}{3}{blinds}
+    \sample{728}{172}{out=dissolve,out-start=after}{fire}{4}{dissolve}
+  \end{board}
+\end{frame}
+\end{document}

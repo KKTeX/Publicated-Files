@@ -1,5 +1,9 @@
 %% kkbeamer-box.sty — テキストボックスの型（tcolorbox）
 %%
+%% Copyright (c) 2026 Kosei Kawaguchi (a.k.a. KKTeX)
+%% Released under the MIT License (see LICENSE.md)
+%% kkbeamer v0.1.0 (2026-12-18)
+%%
 %% 型は tcolorbox のスタイルに名前を付けたもの。箱の形（余白・角丸・タイトルの置き方）も
 %% 飾り（overlay / underlay の TikZ のコード）も、tcolorbox のキーで書く。
 %%
@@ -28,7 +32,7 @@
 %% ■ キー（\kkbeamersetup{ box = { <名前> = {<tcolorbox のキー>} } }）
 %%   型に tcolorbox のキーを足す。base は土台（kkb box）に足す。プリアンブルか本文中で書く
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesExplPackage{kkbeamer-box}{2026-12-17}{0.1.0}
+\ProvidesExplPackage{kkbeamer-box}{2026-12-18}{0.1.0}
   {kkbeamer: text box templates on tcolorbox}
 
 \RequirePackage [ most ] { tcolorbox }

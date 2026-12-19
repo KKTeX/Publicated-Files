@@ -1,0 +1,157 @@
+% Ivory — 16 bars at 120 bpm. Open with LuaLaTeX and kkbeamer.
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\kkbeamersetup{look=ivory,geometry={paper=16:9,margin=72},animation={transition=fade,duration=.25}}
+\setbeamertemplate{navigation symbols}{}
+\makeatletter
+\newcommand{\sheet}[2]{\kkbivory@fullpage{%
+  \begin{scope}[x=\kkbunit,y=-\kkbunit,every node/.style={inner sep=0pt,outer sep=0pt,text=ink}]
+    \fill[#1] (0,0) rectangle (960,540);
+    #2
+  \end{scope}}}
+\makeatother
+\newcommand{\displayface}[1]{\rmfamily\kkbweight{medium}\kkbfontsize{#1}}
+\newcommand{\mono}[1]{\ttfamily\kkbfontsize{#1}}
+\newcommand{\front}[2]{\sheet{cactus}{
+  \node[anchor=west,font=\mono{21}] at (72,65) {look = ivory};
+  \node[anchor=west,font=\displayface{118}] at (68,256) {kkbeamer};
+  \node[anchor=west,font=\displayface{26}] at (72,471) {\LaTeX{} \enspace\texttimes\enspace Beamer};
+  \node at (797,270) {#1{\includegraphics[height=420\kkbunit]{images/cover}}};
+  #2}}
+\newcommand{\door}[5]{\sheet{ivorylight}{
+  \node[anchor=west,font=\mono{21}] at (72,103) {#1};
+  \node[anchor=west,font=\displayface{#5}] at (72,270)
+    {\kkbanimate[in=rise,duration=.6,ease=smooth]{#2}};
+  \fill[#3,rounded corners=16\kkbunit] (540,96) rectangle (888,444);
+  \node at (714,270) {\kkbanimate[in=zoom,duration=.72,ease=smooth]{%
+    \includegraphics[width=258\kkbunit,height=258\kkbunit,keepaspectratio]{images/door-#4}}};}}
+\newcommand{\ruler}[2]{%
+  \draw[slatelight,line width=.7\kkbunit] (72,43)--(888,43);
+  \node[anchor=west,font=\mono{16}] at (72,68) {#1\quad #2};
+  \node[anchor=east,font=\mono{16}] at (888,68) {kkbeamer};}
+\newcommand{\codeword}[5]{\node[anchor=west,text=#4,font=\mono{36}] at (#1,#2)
+    {\kkbanimate[in=wipe,direction=right,duration=.49,delay=#3,ease=linear]{#5}};}
+\newcommand{\commandname}[1]{\textbackslash #1}
+\newcommand{\feature}[5]{%
+  \node at (#1,248) {\kkbanimate[in=rise,duration=.65,delay=#2,ease=smooth]{%
+  \includegraphics[height=150\kkbunit,width=174\kkbunit,keepaspectratio]{images/icon-#3}}};
+  \node[font=\displayface{34}] at (#1,388) {\kkbanimate[in=fade,duration=.45,delay=#2]{#4}};
+  \node[font=\mono{17}] at (#1,134) {\kkbanimate[in=fade,duration=.45,delay=#2]{#5}};}
+\newcommand{\bigdot}[1]{\tikz\fill[#1] (0,0) circle[radius=20\kkbunit];}
+\newcommand{\dotmark}[1]{\tikz\fill[#1] (0,0) circle[radius=15.5\kkbunit];}
+\newcommand{\layerdot}[4]{\node at (#1,#2) {\kkbobject{p#3}{\dotmark{#4}}};}
+\newcommand{\squarepicture}[1]{%
+  \foreach \i in {0,...,3}{\foreach \j in {0,...,3}{%
+    \pgfmathtruncatemacro{\ringnum}{max(\i,\j)}
+    \edef\dotcolour{\ifcase\ringnum clay\or olive\or sky\or plum\fi}
+    \pgfmathtruncatemacro{\keynum}{\ringnum*\ringnum+(\i==\ringnum ? \j : 2*\ringnum-\i)}
+    \edef\markcmd{\noexpand\layerdot{#1+68*\i}{168+68*\j}{\keynum}{\dotcolour}}\markcmd}}}
+\newcommand{\chips}[3]{\sheet{#1}{
+  \node[font=\mono{20},anchor=west] at (72,68) {look = ivory};
+  \node[font=\displayface{108},anchor=west] at (68,266) {\kkbanimate[in=fade,duration=.1]{#1}};
+  \node[font=\mono{22},anchor=west] at (72,468) {\kkbanimate[in=fade,duration=.1]{\##2}};
+  \foreach \i in {0,...,3}{\foreach \j in {0,...,3}{%
+    \pgfmathtruncatemacro{\n}{4*\i+\j}
+    \edef\mcmd{\noexpand\layerdot{590+85*\i}{142.5+85*\j}{\n}{#3}}\mcmd}}}}
+\begin{document}
+% 0
+\begin{frame}[plain]
+  \front{\kkbanimate[emphasis=breathing,duration=3]}{\draw[claydeep,line width=6\kkbunit,line cap=round,kkb fx={in=draw,duration=1.5,ease=smooth}]
+    (77,336) .. controls (230,318) and (466,335) .. (598,326);}
+\end{frame}
+% 3
+\begin{frame}[plain,kkb={animation={transition=push,direction=left,duration=.8}}]
+  \door{01}{基本の書き方}{matcha}{start}{62}
+\end{frame}
+% 5
+\begin{frame}[plain,kkb={animation/duration=.5}]
+  \sheet{slatedark}{
+    \node[anchor=west,text=ivorylight,font=\mono{20}] at (78,71) {deck.tex};
+    \foreach \x/\c in {818/clay,846/manilla,874/matcha} \fill[\c] (\x,71) circle[radius=7\kkbunit];
+    \draw[slatelight,line width=1\kkbunit] (72,112)--(888,112);
+    \codeword{77}{202}{0}{heather}{\commandname{documentclass}\{beamer\}}
+    \codeword{77}{276}{.5}{ivorylight}{\commandname{usepackage}\{kkbeamer\}}
+    \node[anchor=west,text=ivorylight,font=\mono{36}] at (77,350) {%
+      \kkbanimate[in=wipe,duration=.5,delay=1,ease=linear]{\commandname{kkbeamersetup}\{}%
+      \kkbanimate[in=wipe,duration=.5,delay=1.5,ease=linear]{\color{peach}look=ivory\}}};
+    \draw[clay,line cap=round,line width=4\kkbunit,kkb fx={in=draw,duration=.45,delay=2}]
+      (402,383)--(614,383);}
+\end{frame}
+% 8
+\begin{frame}[plain,kkb={animation={transition=wipe,duration=.55}}]
+  \door{02}{見出し}{oat}{headings}{71}
+\end{frame}
+% 9.5
+\begin{frame}[plain]
+  \sheet{ivorylight}{
+    \ruler{02}{見出し}
+    \node[font=\displayface{80}] at (480,209) {\kkbanimatetext[in=rise,duration=.56,stagger=.065,ease=smooth]{奇数を足すと？}};
+    \draw[clay,line cap=round,line width=5\kkbunit,kkb fx={in=draw,duration=.64,delay=.46}]
+      (209,278) .. controls (363,263) and (619,271) .. (740,273);
+    \foreach \x/\term/\d in {246/1/1,324/+/1.125,402/3/1.25,480/+/1.375,558/5/1.5,636/+/1.625,714/7/1.75}
+      \node[font=\kkbfontsize{64}] at (\x,376) {\kkbanimate[in=zoom,delay=\d,duration=.44,ease=smooth]{$\term$}};}
+\end{frame}
+% 12
+\begin{frame}[plain,kkb={animation={transition=push,direction=up,duration=.6}}]
+  \door{03}{箱と部品}{cactus}{boxes}{69}
+\end{frame}
+% 13.5
+\begin{frame}[plain]
+  \sheet{ivorylight}{
+    \ruler{03}{箱と部品}
+    \foreach \x in {72,352,632} \fill[ivorymedium,rounded corners=12\kkbunit] (\x,99) rectangle ++(256,354);
+    \feature{200}{0}{layout}{レイアウト}{01}
+    \feature{480}{.5}{ornament}{飾り}{02}
+    \feature{760}{1}{override}{上書き}{03}}
+\end{frame}
+% 16
+\begin{frame}[plain]
+  \door{04}{図と数式}{heather}{tables}{69}
+\end{frame}
+% 17.5
+\begin{frame}[plain,kkb={animation/duration=.2}]
+  \sheet{ivorylight}{
+    \ruler{04}{図と数式}
+    \foreach \x/\last/\base/\col/\delta in {180/0/0/clay/0,380/2/1/olive/.5,580/4/4/sky/1,780/6/9/plum/1.5}{
+      \pgfmathtruncatemacro{\qty}{\last+1}
+      \node[font=\kkbfontsize{44}] at (\x,450) {\kkbanimate[in=rise,duration=.5,delay=\delta]{$\qty$}};
+      \foreach \j in {0,...,\last}{
+        \pgfmathtruncatemacro{\idx}{\base+\last-\j}
+        \pgfmathsetmacro{\starttime}{\delta+.045*\j}
+        \edef\fxopts{id=p\idx,in=zoom,duration=.48,delay=\starttime,ease=smooth}
+        \node at (\x,394-46*\j) {\expandafter\kkbanimate\expandafter[\fxopts]{\dotmark{\col}}};}}}
+\end{frame}
+% 20
+\begin{frame}[plain,kkb={animation={transition=morph,duration=1.5}}]
+  \let\dotmark\bigdot
+  \sheet{ivorylight}{\squarepicture{378}}
+\end{frame}
+% 22
+\begin{frame}[plain,kkb={animation={transition=morph,duration=.8}}]
+  \sheet{ivorylight}{
+    \squarepicture{116}
+    \node[font=\kkbfontsize{54}] at (641,270) {\kkbanimate[in=wipe,duration=.7]{$1+3+5+7=4^2$}};
+    \draw[clay,line cap=round,line width=4\kkbunit,kkb fx={in=draw,duration=.35,delay=.77}]
+      (793,322)--(866,322);}
+\end{frame}
+% 24
+\begin{frame}[plain]
+  \door{05}{色を替える}{heather}{accent}{66}
+\end{frame}
+% 26
+\kkbeamersetup{animation/duration=.2}
+\begin{frame}[plain]\chips{peach}{EBC9B7}{claydeep}\end{frame}
+\begin{frame}[plain]\chips{matcha}{CED6BF}{olive}\end{frame}
+\begin{frame}[plain]\chips{heather}{CBCADB}{plum}\end{frame}
+\begin{frame}[plain]\chips{cactus}{BCD1CA}{mineral}\end{frame}
+% 28
+\setbeamertemplate{footline}{}
+\begin{frame}[kkb={animation={transition=fade,duration=.6},color/scheme=dark,
+    heading={style=statement,eyebrow={\kkbcaps{kkbeamer}},
+      title-font={\sffamily\kkbweight{regular}\kkbfontsize{62}[1.15]}}}]{Design once.\\Just write.}
+\end{frame}
+% 31
+\begin{frame}[plain,kkb={animation={transition=push,direction=left,duration=.9}}]
+  \front{}{}
+\end{frame}
+\end{document}

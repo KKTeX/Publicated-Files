@@ -1,0 +1,24 @@
+% 画面切り替えの PDF 検査。tools/test-animation.sh で組む。
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\ifdefined\StaticDeck
+  \kkbeamersetup{animation/enabled=false}
+\fi
+\begin{document}
+\begin{frame}Default\end{frame}
+\kkbeamersetup{animation={transition=fade,overlay=wipe}}
+\begin{frame}{Two steps}
+  A\pause B
+\end{frame}
+\begin{frame}[kkb={animation={transition=push,overlay=none,duration=.5}}]{Local}
+  C\uncover<2->{D}
+\end{frame}
+\begin{frame}[kkb={animation/enabled=false}]Static\end{frame}
+\begin{frame}{Restored}
+  E\only<2>{F}
+\end{frame}
+\begin{frame}
+  \transdissolve[duration=.2]
+  Native
+\end{frame}
+\end{document}

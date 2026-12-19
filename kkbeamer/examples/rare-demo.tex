@@ -1,0 +1,138 @@
+% bash tools/build.sh examples/rare-demo.tex
+% node tools/animation-preview.mjs build/rare-demo.pdf
+% node tools/animation-video.mjs build/rare-demo.pdf build/rare-demo.mp4 1920 60 1.3
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\usepackage{tikz}
+\kkbeamersetup{geometry={paper=16:9,margin=64,valign=middle},
+  animation={duration=1.1}}
+\setbeamertemplate{navigation symbols}{}
+\definecolor{night}{HTML}{102F36}
+\definecolor{milk}{HTML}{FAF7EB}
+\definecolor{redorange}{HTML}{E5542C}
+\definecolor{lemon}{HTML}{FFDA65}
+\definecolor{aqua}{HTML}{8DE4CF}
+\definecolor{pine}{HTML}{00685F}
+\newenvironment{plate}[2]{%
+  \begin{tikzpicture}[x=\kkbunit,y=\kkbunit,inner sep=0pt,outer sep=0pt,
+    every node/.style={text=#2,font=\bfseries\kkbfontsize{20}}]
+  \path[use as bounding box] (0,0) rectangle (832,420);
+  \fill[overlay,#1] (-85,-85) rectangle (917,505);
+}{\end{tikzpicture}}
+\newcommand\heading[3]{%
+  \node[anchor=west,font=\bfseries\kkbfontsize{16}] at (0,405) {kkbeamer\quad / \quad MOTION STUDIES};
+  \node[anchor=east,font=\bfseries\kkbfontsize{16}] at (832,405) {#1\quad / \quad 08};
+  \node[anchor=west,font=\bfseries\kkbfontsize{40}] at (0,334) {#2};
+  \node[anchor=east,font=\ttfamily\kkbfontsize{19}] at (832,329) {#3};}
+\newcommand\captionat[2]{\node[font=\ttfamily\kkbfontsize{18}] at (#1,15) {#2};}
+\newcommand\emblem[2]{%
+  \begin{tikzpicture}[x=\kkbunit,y=\kkbunit]
+    \fill[#1,rounded corners=24\kkbunit] (-78,-78) rectangle (78,78);
+    \foreach \a in {0,15,...,165}
+      \draw[#2,rotate=\a,line width=2.2\kkbunit] (0,0) ellipse [x radius=61\kkbunit,y radius=25\kkbunit];
+    \fill[#2] (0,0) circle[radius=12\kkbunit];
+  \end{tikzpicture}}
+\newcommand\showin[5]{%
+  \node at (#1,155) {\kkbanimate[in=#2,duration=1.85,delay=#3]{\emblem{#4}{#5}}};
+  \captionat{#1}{#2}}
+\newcommand\ping[4]{%
+  \node at (#1,155) {\kkbanimate[emphasis=#2,color=FFDA65,duration=2,delay=#3]{%
+    \tikz\fill[#4] (0,0) circle[radius=34\kkbunit];}};
+  \captionat{#1}{#2}}
+% 薄い線は静止 PDF にも残す。プレイヤーで動く点には path と trace を指定する。
+\newcommand\curvepoint[4]{%
+  \node at (#1,#2) {\kkbanimate[path=#3,dx=#4,trace,color=E5542C,duration=3.8,ease=linear]{%
+    \tikz\fill[night] (0,0) circle[radius=6\kkbunit];}};}
+\tikzset{guide/.style={draw=pine!30!milk,line width=1.6\kkbunit,
+  samples=169,domain=0:360,variable=\a}}
+\begin{document}
+\begin{frame}
+  \begin{plate}{night}{milk}
+    \node[anchor=west,text=aqua,font=\bfseries\kkbfontsize{17}] at (0,396) {kkbeamer\quad / \quad MOTION STUDIES};
+    \node[anchor=west,font=\bfseries\kkbfontsize{60}] at (0,240)
+      {\kkbanimate[in=brushstroke,duration=1.25]{動きの標本室}};
+    \node[anchor=west,text=aqua,font=\kkbfontsize{23}] at (0,155) {紙の動きから、点が描く曲線まで。};
+    \node at (659,208) {\kkbanimate[in=confetti,out=sand,out-start=after,hold=1,duration=1.6]{%
+      \scalebox{2}{\emblem{lemon}{night}}}};
+    \node[anchor=west,font=\ttfamily\kkbfontsize{16}] at (0,17) {in=confetti \quad out=sand};
+  \end{plate}
+\end{frame}
+\begin{frame}[kkb={animation/transition=ink}]
+  \begin{plate}{milk}{night}
+    \heading{02}{形を変えて見せる}{transition=ink}
+    \showin{92}{iris}{0}{pine}{milk}
+    \showin{308}{rings}{.25}{night}{lemon}
+    \showin{524}{halftone}{.5}{redorange}{milk}
+    \showin{740}{spiral-wipe}{.75}{aqua}{night}
+  \end{plate}
+\end{frame}
+\begin{frame}[kkb={animation/transition=split-flap}]
+  \begin{plate}{night}{milk}
+    \heading{03}{折る、集める、閉じる}{transition=split-flap}
+    \showin{92}{accordion}{0}{milk}{pine}
+    \showin{308}{sand}{.25}{aqua}{night}
+    \showin{524}{confetti}{.5}{lemon}{night}
+    \showin{740}{zipper}{.75}{redorange}{milk}
+  \end{plate}
+\end{frame}
+\begin{frame}[kkb={animation/transition=prism}]
+  \begin{plate}{milk}{night}
+    \heading{04}{式に印を付ける}{transition=prism}
+    \node[font=\kkbfontsize{50}] at (131,155)
+      {\kkbanimate[emphasis=brackets,color=00685F,duration=1.1]{$(x-2)^2$}};
+    \node[font=\kkbfontsize{50}] at (411,155)
+      {\kkbanimate[emphasis=squiggle,color=00685F,delay=.8,duration=1.1]{$x^2-4x$}};
+    \node[font=\kkbfontsize{50}] at (698,155)
+      {\kkbanimate[emphasis=encircle,color=E5542C,delay=1.6,duration=1.1]{$+\,4$}};
+    \captionat{131}{brackets}\captionat{411}{squiggle}\captionat{698}{encircle}
+  \end{plate}
+\end{frame}
+\begin{frame}[kkb={animation/transition=filmstrip}]
+  \begin{plate}{night}{milk}
+    \heading{05}{視線を集める}{transition=filmstrip}
+    \ping{62}{sparkles}{0}{milk}
+    \ping{238}{sonar}{.25}{aqua}
+    \ping{414}{echo}{.5}{milk}
+    \ping{590}{crosshair}{.75}{aqua}
+    \node at (766,155) {\kkbanimate[emphasis=magnify,color=FFDA65,duration=2,delay=1]{%
+      \scalebox{.52}{\emblem{milk}{pine}}}};
+    \captionat{766}{magnify}
+  \end{plate}
+\end{frame}
+\begin{frame}[kkb={animation/transition=zipper}]
+  \begin{plate}{milk}{night}
+    \heading{06}{転がる円の点を追う}{path + trace}
+    \foreach \y/\r/\name in {199/1/cycloid,20/1.8/trochoid}{
+      \node[anchor=west,font=\ttfamily\kkbfontsize{18}] at (0,\y+24) {\name};
+      \draw[guide] plot ({180+540*(\a/360-\r*sin(2*\a)/(4*pi))},
+        {\y+540*\r*(1-cos(2*\a))/(4*pi)});
+    }
+    \curvepoint{180}{199}{cycloid}{540}
+    \curvepoint{180}{20}{trochoid}{540}
+  \end{plate}
+\end{frame}
+\begin{frame}[kkb={animation/transition=accordion}]
+  \begin{plate}{milk}{night}
+    \heading{07}{尖った点を持つ曲線}{path + trace}
+    \draw[guide] plot ({50-92*(1-cos(\a))*cos(\a)},{163-92*(1-cos(\a))*sin(\a)});
+    \draw[guide] plot ({421-100*cos(\a)^3},{157-100*sin(\a)^3});
+    \draw[guide] plot ({705-40*(2*cos(\a)+cos(2*\a))},{157-40*(2*sin(\a)-sin(2*\a))});
+    \curvepoint{50}{163}{cardioid}{184}
+    \curvepoint{321}{157}{astroid}{200}
+    \curvepoint{585}{157}{deltoid}{200}
+    \captionat{137}{cardioid}\captionat{421}{astroid}\captionat{697}{deltoid}
+  \end{plate}
+\end{frame}
+\begin{frame}[kkb={animation/transition=spiral-wipe}]
+  \begin{plate}{milk}{night}
+    \heading{08}{一本の線で模様を描く}{path + trace}
+    \draw[guide] plot ({126+120*cos(\a)*sin(4*\a)},{157-120*sin(\a)*sin(4*\a)});
+    \draw[guide] plot ({416+120*sin(3*\a)},{157-108*sin(2*\a)});
+    \draw[guide] plot ({706-10*(5*cos(3*\a)+7*cos(5*\a))},{157-10*(5*sin(3*\a)-7*sin(5*\a))});
+    \curvepoint{126}{157}{rose}{240}
+    \curvepoint{416}{157}{lissajous}{240}
+    \curvepoint{586}{157}{spirograph}{240}
+    \captionat{126}{rose}\captionat{416}{lissajous}\captionat{706}{spirograph}
+  \end{plate}
+\end{frame}
+\end{document}

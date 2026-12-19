@@ -1,5 +1,9 @@
 %% kkbeamer.sty — カスタム性を最優先にした beamer テーマの入口
 %%
+%% Copyright (c) 2026 Kosei Kawaguchi (a.k.a. KKTeX)
+%% Released under the MIT License (see LICENSE.md)
+%% kkbeamer v0.1.0 (2026-12-18)
+%%
 %% 使い方:
 %%   \documentclass{beamer}
 %%   \usepackage{kkbeamer}
@@ -8,7 +12,7 @@
 %% 設定はすべて \kkbeamersetup の key=value で行う。プリアンブル、本文（以降の
 %% フレームすべて）、フレームオプション kkb={...}（その1枚だけ）の3段階で書ける。
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesExplPackage{kkbeamer}{2026-12-16}{0.1.0}{Customizable beamer theme}
+\ProvidesExplPackage{kkbeamer}{2026-12-18}{0.1.0}{Customizable beamer theme}
 
 \sys_if_engine_luatex:F
   {
@@ -169,3 +173,4 @@
 \RequirePackage { kkbeamer-heading }
 \RequirePackage { kkbeamer-box }
 \RequirePackage { kkbeamer-code }
+\RequirePackage { kkbeamer-animation }

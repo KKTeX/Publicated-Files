@@ -1,0 +1,18 @@
+% コードの箱: 生のまま組むこと、はみ出した行を名指しする警告。はみ出した行の後の行も正しく数えること
+% （TeX の Overfull \hbox の報告は箱の中身を出さず、1行だけにする）
+\input{regression-test}
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\setbeamertemplate{navigation symbols}{}
+\kkbNewCodeBox{testcode}{width = 120pt}
+\begin{document}
+\START
+\showboxdepth=-1 \showboxbreadth=-1
+\begin{frame}{Title}
+\begin{testcode}[numbers, mark lines={1/accent, 2-3/info}]
+\documentclass{beamer} % $ # & _ ^ ~
+x
+a long line that is far wider than the box of one hundred and twenty points
+\end{testcode}
+\end{frame}
+\END

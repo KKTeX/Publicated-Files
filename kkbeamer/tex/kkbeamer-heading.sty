@@ -1,5 +1,9 @@
 %% kkbeamer-heading.sty — フレームタイトル（見出し）をレイアウトと飾りに分けて作る
 %%
+%% Copyright (c) 2026 Kosei Kawaguchi (a.k.a. KKTeX)
+%% Released under the MIT License (see LICENSE.md)
+%% kkbeamer v0.1.0 (2026-12-18)
+%%
 %% 見出しは2つの層でできている。
 %%   レイアウト  タイトル・小見出し（eyebrow）・副題をどこに置くか。\kkbNewHeadingLayout で名前を付ける
 %%   飾り        レイアウトが置いた部品の位置を使って描く TikZ のコード。\kkbNewHeadingDecoration で名前を付ける
@@ -37,7 +41,7 @@
 %% heading のキーを一度でも書くと、frametitle テンプレートを kkb に切り替える。
 %% 自分で \setbeamertemplate{frametitle}{...} を後に書けば、そちらが勝つ。
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesExplPackage{kkbeamer-heading}{2026-12-17}{0.1.0}
+\ProvidesExplPackage{kkbeamer-heading}{2026-12-18}{0.1.0}
   {kkbeamer: frame title as a layout plus TikZ decorations}
 
 \RequirePackage { tikz }

@@ -1,0 +1,794 @@
+%% kkbeamer-animation.sty — 画面切り替えとオブジェクトのアニメーション
+%%
+%% Copyright (c) 2026 Kosei Kawaguchi (a.k.a. KKTeX)
+%% Released under the MIT License (see LICENSE.md)
+%% kkbeamer v0.1.0 (2026-12-18)
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesExplPackage{kkbeamer-animation}{2026-12-18}{0.1.0}{Animations for kkbeamer}
+
+%% PDF の描画内容を変えず、対応するビューアにだけ設定を渡す。
+%% /KKB1:... は PDF の marked content のタグ。値は選択肢・数値・検査済みの
+%% ASCII に限定し、任意の TeX 入力を PDF の命令として書き込まない。
+\cs_new_protected:Npn \__kkb_anim_tag:n #1
+  { \pdfextension literal~page~ { /KKB1:#1~<<>>~BDC~EMC } }
+\cs_generate_variant:Nn \__kkb_anim_tag:n { e }
+\msg_new:nnn { kkbeamer } { bad-animation-value }
+  { Invalid~animation~setting~'#1'.~#2 }
+\cs_new_protected:Npn \__kkb_anim_number:Nnnn #1#2#3#4
+  {
+    \fp_compare:nTF { (#3) <= (#2) <= (#4) }
+      { \tl_set:Ne #1 { \fp_eval:n { round((#2),5) } } }
+      { \msg_error:nnee { kkbeamer } { bad-animation-value }
+          { \l_keys_key_str = \tl_to_str:n {#2} } { Expected~#3~to~#4. } }
+  }
+
+\clist_map_inline:nn { transition , overlay , duration , direction }
+  {
+    \tl_new:c { l__kkb_anim_#1_tl }
+    \exp_args:Nc \kkbeamer_register_state:N { l__kkb_anim_#1_tl }
+  }
+\bool_new:N \l__kkb_anim_enabled_bool
+\kkbeamer_register_state:N \l__kkb_anim_enabled_bool
+\keys_define:nn { kkbeamer }
+  { animation .code:n = \keys_set:nn { kkbeamer / animation } {#1} }
+\keys_define:nn { kkbeamer / animation }
+  {
+    duration .code:n = \__kkb_anim_number:Nnnn \l__kkb_anim_duration_tl {#1}{0.001}{3600} ,
+    duration .initial:n = 0.35 ,
+    direction .choices:nn = { right , left , up , down }
+      { \tl_set_eq:NN \l__kkb_anim_direction_tl \l_keys_choice_tl } ,
+    direction .initial:n = right ,
+    enabled .bool_set:N = \l__kkb_anim_enabled_bool ,
+    enabled .initial:n = true ,
+  }
+\clist_map_inline:nn { transition , overlay }
+  {
+    \keys_define:nn { kkbeamer / animation }
+      {
+        #1 .choices:nn =
+          { none, fade, push, wipe, cut, cover, uncover, dissolve, glitter, fly,
+            split-in, split-out, box-in, box-out, blinds, morph, zoom, pan, flip,
+            cube, rotate, gallery, switch, doors, curtain, flash, fade-black,
+            checkerboard, bars, circle, diamond, wheel, honeycomb, strips, vortex,
+            ripple, page-curl, wind, shred, fracture, fall, reveal,
+            ink, halftone, iris, zipper, rings, brushstroke,
+            spiral-wipe, confetti, accordion, sand,
+            split-flap, filmstrip, prism, random }
+          { \tl_set_eq:cN { l__kkb_anim_#1_tl } \l_keys_choice_tl } ,
+        #1 .initial:n = none ,
+      }
+  }
+
+%% beamer がページの設定を初期化した後に適用する。後から本文に書いた
+%% \trans... が優先される。独自効果は通常のビューアではフェードにする。
+\tl_new:N \l__kkb_anim_angle_tl
+\cs_new_protected:Npn \__kkb_anim_native:N #1
+  { #1 [duration=\l__kkb_anim_duration_tl] }
+\cs_new_protected:Npn \__kkb_anim_directed:N #1
+  { #1 [duration=\l__kkb_anim_duration_tl,direction=\l__kkb_anim_angle_tl] }
+\cs_new_protected:Npn \__kkb_anim_axis:NN #1#2
+  {
+    \int_compare:nNnTF { \int_mod:nn { \l__kkb_anim_angle_tl } {180} } = {0}
+      { \__kkb_anim_native:N #1 } { \__kkb_anim_native:N #2 }
+  }
+\cs_new_protected:Npn \__kkb_anim_apply:N #1
+  {
+    \tl_set:Ne \l__kkb_anim_angle_tl
+      { \str_case:Vn \l__kkb_anim_direction_tl
+          { {right}{0} {up}{90} {left}{180} {down}{270} } }
+    \str_case:VnF #1
+      {
+        {none} { }
+        {cut} { \transreplace }
+        {push} { \__kkb_anim_directed:N \transpush }
+        {wipe} { \__kkb_anim_directed:N \transwipe }
+        {cover} { \__kkb_anim_directed:N \transcover }
+        {uncover} { \__kkb_anim_directed:N \transuncover }
+        {fly} { \__kkb_anim_directed:N \transfly }
+        {glitter} { \__kkb_anim_directed:N \transglitter }
+        {dissolve} { \__kkb_anim_native:N \transdissolve }
+        {box-in} { \__kkb_anim_native:N \transboxin }
+        {box-out} { \__kkb_anim_native:N \transboxout }
+        {blinds} { \__kkb_anim_axis:NN \transblindsvertical \transblindshorizontal }
+        {split-in} { \__kkb_anim_axis:NN \transsplitverticalin \transsplithorizontalin }
+        {split-out} { \__kkb_anim_axis:NN \transsplitverticalout \transsplithorizontalout }
+      }
+      { \__kkb_anim_native:N \transfade }
+    \str_if_eq:VnF #1 {none}
+      {
+        \exp_args:Ne \__kkb_anim_page:n
+          { page:#1:\l__kkb_anim_duration_tl :\l__kkb_anim_direction_tl }
+      }
+  }
+%% shipout に置くと本文冒頭の空きの除去・墨の計測に干渉しない。
+\cs_new_protected:Npn \__kkb_anim_page:n #1
+  {
+    \cs_gset_eq:NN \g__kkb_anim_native_tl \@pdfpagetransition
+    \AddToHookNext { shipout/foreground }
+      {
+        \tl_if_eq:NNT \g__kkb_anim_native_tl \@pdfpagetransition
+          { \__kkb_anim_tag:n {#1} }
+      }
+  }
+\tl_new:N \g__kkb_anim_native_tl
+\int_new:N \g__kkb_anim_index_int
+\bool_new:N \l__kkb_anim_slide_bool
+\mode<beamer>{
+  \AddToHook { env/beamer@framepauses/begin } [kkbeamer-animation]
+    {
+      \int_gzero:N \g__kkb_anim_index_int
+      \bool_set_eq:NN \l__kkb_anim_slide_bool \l__kkb_anim_enabled_bool
+      \bool_if:NT \l__kkb_anim_slide_bool
+        {
+          \int_compare:nNnTF { \beamer@slidenumber } = {1}
+            { \__kkb_anim_apply:N \l__kkb_anim_transition_tl }
+            { \__kkb_anim_apply:N \l__kkb_anim_overlay_tl }
+        }
+    }
+}
+
+%% 要素の設定。ページごとにフレームの先頭から通し番号を振る。
+\clist_map_inline:nn
+  { id,in,out,emphasis,path,direction,start,out-start,ease,duration,delay,hold,
+    repeat,reverse,dx,dy,scale,angle,color,route,by,stagger,to,trigger,home,orient,smooth,trace }
+  { \tl_new:c { l__kkb_fx_#1_tl } }
+\clist_map_inline:nn { in , out }
+  {
+    \keys_define:nn { kkbeamer / fx }
+      {
+        #1 .choices:nn =
+          { none, appear, disappear, fade, fly, float, split, wipe, shape, wheel,
+            bars, grow-turn, zoom, swivel, bounce, blinds, box, checkerboard,
+            circle, diamond, plus, dissolve, peek, strips, wedge, expand, contract,
+            stretch, compress, spin, spiral, rise, sink, drift, flip, fold, unfold,
+            boomerang, pinwheel, whip, swing, drop, crawl, credits, light-speed,
+            slingshot, arc, glide, shimmer, flash, faded-zoom, faded-swivel,
+            ink, halftone, iris, zipper, rings, brushstroke,
+            spiral-wipe, confetti, accordion, sand, draw, bar,
+            typewriter, scramble, pixelate, glitch, chromatic, liquid, smoke,
+            burn, origami, magnet, domino, elastic, stamp, random }
+          { \tl_set_eq:cN { l__kkb_fx_#1_tl } \l_keys_choice_tl } ,
+        #1 .initial:n = none ,
+      }
+  }
+\clist_map_inline:nn { start , out-start }
+  {
+    \keys_define:nn { kkbeamer / fx }
+      {
+        #1 .choices:nn = { click , with , after }
+          { \tl_set_eq:cN { l__kkb_fx_#1_tl } \l_keys_choice_tl } ,
+      }
+  }
+\cs_new_protected:Npn \__kkb_fx_name:Nn #1#2
+  {
+    \regex_match:nnTF { \A [a-zA-Z0-9_.\-]{1,48} \Z } {#2}
+      { \tl_set:Nn #1 {#2} }
+      { \msg_error:nnnn {kkbeamer}{bad-animation-value}{#2}{Use~1--48~ASCII~letters,~digits,~dots,~hyphens~or~underscores.} }
+  }
+\tl_new:N \l__kkb_camera_tl
+\tl_new:N \l__kkb_order_tl
+\tl_new:N \l__kkb_link_tl
+\bool_new:N \l__kkb_dim_bool
+\bool_new:N \l__kkb_loop_bool
+\int_new:N \l__kkb_parts_int
+\clist_map_inline:nn { count_from,count_to,decimals,batch,rank,chart_type,end_angle,bar_height }
+  { \tl_new:c {l__kkb_#1_tl} }
+\int_new:N \l__kkb_chart_index_int
+\prop_new:N \l__kkb_fx_styles_prop
+\seq_new:N \l__kkb_fx_styles_seq
+\NewDocumentCommand \kkbNewAnimation { m m }
+  {
+    \__kkb_fx_name:Nn \l_tmpa_tl {#1}
+    \prop_put:Nnn \l__kkb_fx_styles_prop {#1} {#2}
+  }
+\cs_new_protected:Npn \__kkb_fx_style:n #1
+  {
+    \seq_if_in:NnTF \l__kkb_fx_styles_seq {#1}
+      { \msg_error:nnnn {kkbeamer}{bad-animation-value}{#1}{Recursive~animation~style.} }
+      {
+        \prop_get:NnNTF \l__kkb_fx_styles_prop {#1} \l_tmpa_tl
+          {
+            \seq_push:Nn \l__kkb_fx_styles_seq {#1}
+            \keys_set:nV {kkbeamer/fx} \l_tmpa_tl
+            \seq_pop:NN \l__kkb_fx_styles_seq \l_tmpa_tl
+          }
+          { \msg_error:nnnn {kkbeamer}{bad-animation-value}{#1}{Unknown~animation~style.} }
+      }
+  }
+\clist_map_inline:nn { home, orient, smooth, trace }
+  {
+    \keys_define:nn { kkbeamer / fx }
+      {
+        #1 .choices:nn = {true,false}
+          { \tl_set_eq:cN { l__kkb_fx_#1_tl } \l_keys_choice_tl } ,
+        #1 .initial:n = false ,
+        #1 .default:n = true ,
+      }
+  }
+\keys_define:nn { kkbeamer / fx }
+  {
+    dim .bool_set:N = \l__kkb_dim_bool,
+    order .choices:nn = {forward,backward,center-out,edges-in}
+      { \tl_set_eq:NN \l__kkb_order_tl \l_keys_choice_tl },
+    order .initial:n = forward,
+    camera .choices:nn = { focus, home }
+      { \tl_set_eq:NN \l__kkb_camera_tl \l_keys_choice_tl } ,
+    style .code:n = \__kkb_fx_style:n {#1} ,
+    id .code:n = \__kkb_fx_name:Nn \l__kkb_fx_id_tl {#1} ,
+    trigger .code:n = \__kkb_fx_name:Nn \l__kkb_fx_trigger_tl {#1} ,
+    to .code:n = \__kkb_fx_name:Nn \l__kkb_fx_to_tl {#1} ,
+    emphasis .choices:nn =
+      { none, pulse, spin, grow, shrink, grow-shrink, teeter, wave, shake, bounce,
+        blink, flash, transparency, color, color-pulse, highlight, underline, bold,
+        darken, lighten, desaturate, contrast, complement, shimmer, wobble, swing,
+        heartbeat, pop, glow, flicker, blast, brush, color-wave, vertical-grow,
+        encircle, brackets, squiggle, sparkles, echo,
+        sonar, crosshair, magnify, scan, spotlight, breathing, pendulum }
+      { \tl_set_eq:NN \l__kkb_fx_emphasis_tl \l_keys_choice_tl } ,
+    emphasis .initial:n = none ,
+    path .choices:nn =
+      { none, line, arc, wave, zigzag, bounce, loop, circle, square, triangle,
+        diamond, pentagon, hexagon, octagon, star, star-4, star-6, star-8,
+        heart, figure-eight, vertical-eight, spiral, spring, turn,
+        curve, stairs, s-curve, heartbeat, decaying-wave, loop-de-loop,
+        football, peanut, teardrop, plus, crescent, trapezoid,
+        cycloid, trochoid, cardioid, astroid, deltoid, rose, lissajous, spirograph, custom }
+      { \tl_set_eq:NN \l__kkb_fx_path_tl \l_keys_choice_tl } ,
+    path .initial:n = none ,
+    route .code:n = \__kkb_fx_route:n {#1} ,
+    move .code:n =
+      \int_compare:nTF { \clist_count:n {#1} = 2 }
+        { \__kkb_move:nn #1 \q_stop }
+        { \msg_error:nnnn {kkbeamer}{bad-animation-value}{move}{Supply~two~numbers~in~braces.} } ,
+    direction .choices:nn =
+      { right, left, up, down, up-right, up-left, down-right, down-left }
+      { \tl_set_eq:NN \l__kkb_fx_direction_tl \l_keys_choice_tl } ,
+    direction .initial:n = right ,
+    start .initial:n = with ,
+    out-start .initial:n = click ,
+    ease .choices:nn = { smooth, linear, in, out, spring }
+      { \tl_set_eq:NN \l__kkb_fx_ease_tl \l_keys_choice_tl } ,
+    ease .initial:n = smooth ,
+    reverse .choices:nn = { true , false }
+      { \tl_set_eq:NN \l__kkb_fx_reverse_tl \l_keys_choice_tl } ,
+    reverse .initial:n = false ,
+    reverse .default:n = true ,
+    color .code:n =
+      \regex_match:nnTF { \A [a-fA-F0-9]{6} \Z } {#1}
+        { \tl_set:Nn \l__kkb_fx_color_tl {#1} }
+        { \msg_error:nnnn {kkbeamer}{bad-animation-value}{color}{Use~six~hex~digits.} } ,
+    color .initial:n = F29B32 ,
+    repeat .code:n =
+      \str_if_eq:nnTF {#1}{until-click}
+        { \bool_set_true:N \l__kkb_loop_bool \tl_set:Nn \l__kkb_fx_repeat_tl {1} }
+        {
+          \bool_set_false:N \l__kkb_loop_bool
+          \regex_match:nnTF { \A [1-9][0-9]? \Z } {#1}
+            { \tl_set:Nn \l__kkb_fx_repeat_tl {#1} }
+            { \msg_error:nnnn {kkbeamer}{bad-animation-value}{repeat}{Use~1--99~or~until-click.} }
+        } ,
+    repeat .initial:n = 1 ,
+    duration .code:n = \__kkb_anim_number:Nnnn \l__kkb_fx_duration_tl {#1}{0.001}{3600} ,
+    delay .code:n = \__kkb_anim_number:Nnnn \l__kkb_fx_delay_tl {#1}{0}{3600} ,
+    delay .initial:n = 0 ,
+    hold .code:n = \__kkb_anim_number:Nnnn \l__kkb_fx_hold_tl {#1}{0}{3600} ,
+    hold .initial:n = 0 ,
+    dx .code:n = \__kkb_anim_number:Nnnn \l__kkb_fx_dx_tl {#1}{-10000}{10000} ,
+    dx .initial:n = 160 ,
+    dy .code:n = \__kkb_anim_number:Nnnn \l__kkb_fx_dy_tl {#1}{-10000}{10000} ,
+    dy .initial:n = 0 ,
+    scale .code:n = \__kkb_anim_number:Nnnn \l__kkb_fx_scale_tl {#1}{0.01}{100} ,
+    scale .initial:n = 1.3 ,
+    angle .code:n = \__kkb_anim_number:Nnnn \l__kkb_fx_angle_tl {#1}{-36000}{36000} ,
+    angle .initial:n = 360 ,
+    decimals .choices:nn = {0,1,2,3,4,5}
+      { \tl_set_eq:NN \l__kkb_decimals_tl \l_keys_choice_tl },
+    decimals .initial:n = 0,
+    type .choices:nn = {bar,pie}
+      { \tl_set_eq:NN \l__kkb_chart_type_tl \l_keys_choice_tl },
+    type .initial:n = bar,
+    by .choices:nn = { letter, word, row, column, cell }
+      { \tl_set_eq:NN \l__kkb_fx_by_tl \l_keys_choice_tl } ,
+    by .initial:n = letter ,
+    stagger .code:n = \__kkb_anim_number:Nnnn \l__kkb_fx_stagger_tl {#1}{0}{60} ,
+    stagger .initial:n = 0.05 ,
+  }
+\cs_new_protected:Npn \__kkb_move:nn #1,#2 \q_stop
+  {
+    \tl_set:Nn \l__kkb_fx_path_tl {line}
+    \__kkb_anim_number:Nnnn \l__kkb_fx_dx_tl {#1}{-10000}{10000}
+    \__kkb_anim_number:Nnnn \l__kkb_fx_dy_tl {#2}{-10000}{10000}
+  }
+\cs_new_protected:Npn \__kkb_fx_route:n #1
+  {
+    \tl_clear:N \l__kkb_fx_route_tl
+    \clist_map_inline:nn {#1}
+      {
+        \regex_match:nnTF { \A \s* [+\-]? \d{1,4} \s* / \s* [+\-]? \d{1,4} \s* \Z } {##1}
+          {
+            \seq_set_split:Nnn \l_tmpa_seq {/}{##1}
+            \tl_put_right:Ne \l__kkb_fx_route_tl
+              { \exp_not:N \__kkb_anim_tag:n
+                { pt:\int_eval:n { \seq_item:Nn \l_tmpa_seq {1} }
+                    :\int_eval:n { \seq_item:Nn \l_tmpa_seq {2} } } }
+          }
+          { \msg_error:nnnn {kkbeamer}{bad-animation-value}{route}{Use~a~list~of~x/y~pairs.} }
+      }
+    \tl_set:Nn \l__kkb_fx_path_tl {custom}
+  }
+
+\bool_new:N \l__kkb_fx_inside_bool
+\int_new:N \l__kkb_fx_part_int
+%% 展開時にはタグの内容だけを固定し、書き込みは組版位置または shipout で行う。
+\cs_new:Npn \__kkb_fx_record:n #1 { \exp_not:N \__kkb_anim_tag:n {#1} }
+\cs_new:Npn \__kkb_fx_metadata:
+  {
+    \__kkb_fx_record:n { id:\l__kkb_fx_id_tl :\beamer@framestartpage
+                         :\int_use:N \g__kkb_anim_index_int :\int_use:N \l__kkb_fx_part_int }
+    \__kkb_fx_record:n { fx:\l__kkb_fx_in_tl :\l__kkb_fx_emphasis_tl :\l__kkb_fx_path_tl
+                          :\l__kkb_fx_out_tl :\l__kkb_fx_direction_tl }
+    \__kkb_fx_record:n { time:\l__kkb_fx_start_tl :\tl_use:c {l__kkb_fx_out-start_tl}
+                         :\l__kkb_fx_duration_tl :\l__kkb_fx_delay_tl :\l__kkb_fx_hold_tl
+                         :\l__kkb_fx_repeat_tl :\l__kkb_fx_reverse_tl :\l__kkb_fx_ease_tl }
+    \__kkb_fx_record:n { arg:\l__kkb_fx_dx_tl :\l__kkb_fx_dy_tl :\l__kkb_fx_scale_tl
+                         :\l__kkb_fx_angle_tl :\l__kkb_fx_color_tl
+                         :\fp_eval:n { round(\l__kkbeamer_geometry_design_fp,4) } }
+    \__kkb_fx_record:n { move:\l__kkb_fx_to_tl :\l__kkb_fx_home_tl
+                         :\l__kkb_fx_orient_tl :\l__kkb_fx_smooth_tl :\l__kkb_fx_trace_tl }
+    \tl_if_empty:NF \l__kkb_fx_trigger_tl
+      { \__kkb_fx_record:n { on:\l__kkb_fx_trigger_tl } }
+    \bool_if:NT \l__kkb_loop_bool { \__kkb_fx_record:n { loop } }
+    \bool_if:NT \l__kkb_dim_bool { \__kkb_fx_record:n { dim } }
+    \tl_if_empty:NF \l__kkb_link_tl { \__kkb_fx_record:n { link:\l__kkb_link_tl } }
+    \tl_if_empty:NF \l__kkb_count_from_tl
+      { \__kkb_fx_record:n { count:\l__kkb_count_from_tl :\l__kkb_count_to_tl :\l__kkb_decimals_tl } }
+    \tl_if_empty:NF \l__kkb_batch_tl
+      { \__kkb_fx_record:n { batch:\l__kkb_batch_tl :\l__kkb_rank_tl :\l__kkb_fx_stagger_tl } }
+    \tl_if_empty:NF \l__kkb_camera_tl
+      { \__kkb_fx_record:n { camera:\l__kkb_camera_tl } }
+    \l__kkb_fx_route_tl
+  }
+\cs_new_protected:Npn \__kkb_fx_begin:
+  {
+    \pdfextension literal~page~ { /KKB1:obj~<<>>~BDC }
+    \use:e { \__kkb_fx_metadata: }
+  }
+\cs_new_protected:Npn \__kkb_fx_box:n #1
+  {
+    \hbox
+      {
+        \bool_if:nTF { \l__kkb_anim_slide_bool && !\l__kkb_fx_inside_bool }
+          {
+            \bool_set_true:N \l__kkb_fx_inside_bool
+            \__kkb_fx_begin: #1 \pdfextension literal~page~ { EMC }
+          }
+          {#1}
+      }
+  }
+\cs_new_protected:Npn \__kkb_fx_one:nn #1#2
+  {
+    \int_gincr:N \g__kkb_anim_index_int
+    \mode_leave_vertical:
+    \alt<#1>{ \__kkb_fx_box:n {#2} }{ \phantom { \hbox {#2} } }
+  }
+\cs_new_protected:Npn \__kkb_fx_options:n #1
+  {
+    \tl_set_eq:NN \l__kkb_fx_duration_tl \l__kkb_anim_duration_tl
+    \tl_if_blank:nT {#1} { \tl_set:Nn \l__kkb_fx_in_tl {fade} }
+    \keys_set:nn { kkbeamer / fx } {#1}
+    \tl_if_empty:NF \l__kkb_fx_to_tl
+      { \str_if_eq:VnT \l__kkb_fx_path_tl {none} { \tl_set:Nn \l__kkb_fx_path_tl {line} } }
+    \tl_if_empty:NF \l__kkb_fx_trigger_tl
+      {
+        \bool_if:nT
+          {
+            \str_if_eq_p:Vn \l__kkb_fx_in_tl {none} &&
+            \str_if_eq_p:Vn \l__kkb_fx_emphasis_tl {none} &&
+            \str_if_eq_p:Vn \l__kkb_fx_path_tl {none} &&
+            \str_if_eq_p:Vn \l__kkb_fx_out_tl {none} &&
+            \str_if_eq_p:Vn \l__kkb_fx_home_tl {false}
+          }
+          { \tl_set:Nn \l__kkb_fx_in_tl {fade} }
+      }
+    \str_if_eq:VnT \l__kkb_fx_path_tl {custom}
+      {
+        \tl_if_empty:NT \l__kkb_fx_route_tl
+          { \msg_error:nnnn {kkbeamer}{bad-animation-value}{path=custom}{Provide~route.} }
+      }
+  }
+%% Enclose only the painted path, leaving TikZ nodes outside the tag.
+\cs_new_protected:Npn \__kkb_tikz_fx:n #1
+  {
+    \bool_if:nT { \l__kkb_anim_slide_bool && !\l__kkb_fx_inside_bool }
+      {
+        \tl_put_right:Nn \tikz@preactions
+          {
+            \group_begin:
+            \tl_if_empty:NT \l__kkb_fx_duration_tl
+              { \tl_set_eq:NN \l__kkb_fx_duration_tl \l__kkb_anim_duration_tl }
+            \tl_if_blank:nF {#1}{ \__kkb_fx_options:n {#1} }
+            \int_gincr:N \g__kkb_anim_index_int
+            \__kkb_fx_begin:
+            \group_end:
+          }
+        \tl_put_right:Nn \tikz@postactions { \pdfextension literal~page~ { EMC } }
+      }
+  }
+\AtBeginDocument{
+  \cs_if_exist:NT \tikzset
+    {
+      \tikzset{
+        kkb~fx/.code={\__kkb_tikz_fx:n {#1}},
+        kkb~connect/.code={
+          \regex_match:nnTF { \A [a-zA-Z0-9_.\-]{1,48} / [a-zA-Z0-9_.\-]{1,48} \Z } {#1}
+            {
+              \tl_set:Nn \l__kkb_link_tl {#1}
+              \tl_replace_all:Nnn \l__kkb_link_tl {/}{:}
+              \__kkb_tikz_fx:n {}
+            }
+            { \msg_error:nnnn {kkbeamer}{bad-animation-value}{connect}{Use~name/name.} }
+        },
+        kkb~bar/.style={kkb~fx={in=bar,duration=#1}},
+        kkb~bar/.default=.8,
+        kkb~draw/.style={kkb~fx={in=draw,duration=#1,ease=linear}},
+        kkb~draw/.default=1.5,
+        kkb~scan/.style={kkb~fx={emphasis=scan,duration=#1,ease=linear}},
+        kkb~scan/.default=1.2
+      }
+    }
+}
+\NewDocumentCommand \kkbanimate { D<>{1-} O{} +m }
+  {
+    \group_begin:
+    \__kkb_fx_options:n {#2}
+    \mode_if_math:TF
+      { \__kkb_fx_one:nn {#1} { $\m@th #3$ } }
+      { \__kkb_fx_one:nn {#1} {#3} }
+    \group_end:
+  }
+\NewDocumentCommand \kkbmorph { D<>{1-} m +m }
+  { \kkbanimate<#1>[id={#2}]{#3} }
+\NewDocumentCommand \kkbobject { D<>{1-} m +m }
+  { \kkbanimate<#1>[id={#2}]{#3} }
+%% 後から操作する命令は本文に空きや箱を足さない。対象を列挙した場合は
+%% 最初の一つだけがクリック待ちを作り、残りを同じ時刻に結び付ける。
+\cs_new_protected:Npn \__kkb_cue:n #1
+  {
+    \AddToHookNext { shipout/foreground }
+      { \pdfextension literal~page~ { /KKB1:cue~<<>>~BDC } #1 \pdfextension literal~page~ { EMC } }
+  }
+\cs_new:Npn \__kkb_stagger_rank:nn #1#2
+  {
+    \str_case:VnF \l__kkb_order_tl
+      {
+        {backward}{(#2-1-(#1))}
+        {center-out}{floor(abs((#1)-(#2-1)/2))}
+        {edges-in}{min((#1),#2-1-(#1))}
+      } { (#1) }
+  }
+\seq_new:N \l__kkb_targets_seq
+\cs_new_protected:Npn \__kkb_play:n #1
+  {
+    \bool_if:NT \l__kkb_anim_slide_bool
+        {
+          \seq_set_from_clist:Nn \l__kkb_targets_seq {#1}
+          \seq_map_indexed_inline:Nn \l__kkb_targets_seq
+            {
+              \group_begin:
+              \__kkb_fx_name:Nn \l__kkb_fx_id_tl {##2}
+              \int_set:Nn \l__kkb_fx_part_int {##1-1}
+              \tl_set:Ne \l__kkb_fx_delay_tl
+                { \fp_eval:n { round(\l__kkb_fx_delay_tl + \__kkb_stagger_rank:nn {##1-1}{\seq_count:N \l__kkb_targets_seq}*\l__kkb_fx_stagger_tl,5) } }
+              \exp_args:Ne \__kkb_cue:n { \__kkb_fx_metadata: }
+              \group_end:
+            }
+        }
+  }
+\NewDocumentCommand \kkbplay { D<>{1-} m m }
+  {
+    \group_begin:
+    \__kkb_fx_options:n { start=click,out-start=after,stagger=0,#3 }
+    \only<#1>{ \__kkb_play:n {#2} }
+    \group_end:
+    \ignorespaces
+  }
+\NewDocumentCommand \kkbcamera { D<>{1-} O{} m }
+  {
+    \str_if_eq:nnTF {#3}{home}
+      { \kkbplay<#1>{home}{camera=home,duration=.85,#2} }
+      { \kkbplay<#1>{#3}{camera=focus,scale=2,duration=.85,#2} }
+    \ignorespaces
+  }
+\NewDocumentEnvironment {kkbanimation} { D<>{1-} O{} m +b }
+  { \kkbanimate<#1>[#2]{ \begin{minipage}{#3}#4\end{minipage} } } { }
+
+%% The printed value is always the final one, including trailing zeroes.
+\NewDocumentCommand \kkbcount { O{} m m }
+  {
+    \group_begin:
+    \__kkb_fx_options:n { duration=1.5,#1 }
+    \__kkb_anim_number:Nnnn \l__kkb_count_from_tl {#2}{-999999999}{999999999}
+    \__kkb_anim_number:Nnnn \l__kkb_count_to_tl {#3}{-999999999}{999999999}
+    \tl_set:Ne \l__kkb_count_to_tl
+      { \fp_eval:n {round(\l__kkb_count_to_tl,\l__kkb_decimals_tl)} }
+    \seq_set_split:NnV \l_tmpa_seq {.} \l__kkb_count_to_tl
+    \tl_set:Ne \l_tmpa_tl { \seq_item:Nn \l_tmpa_seq {2} }
+    \int_compare:nNnT {\l__kkb_decimals_tl} > {0}
+      {
+        \tl_if_empty:NT \l_tmpa_tl { \tl_put_right:Nn \l__kkb_count_to_tl {.} }
+        \tl_put_right:Ne \l__kkb_count_to_tl
+          { \prg_replicate:nn { \l__kkb_decimals_tl - \tl_count:N \l_tmpa_tl } {0} }
+      }
+    \__kkb_fx_one:nn {1-} { \l__kkb_count_to_tl }
+    \group_end:
+  }
+
+%% Group cells independently of the typesetting order of the tabular.
+\seq_new:N \l__kkb_rows_seq
+\seq_new:N \l__kkb_cells_seq
+\tl_new:N \l__kkb_table_tl
+\int_new:N \g__kkb_batch_int
+\cs_new_protected:Npn \__kkb_batch:n #1
+  {
+    \int_gincr:N \g__kkb_batch_int
+    \tl_set:Ne \l__kkb_batch_tl { \int_use:N \g__kkb_batch_int }
+    \__kkb_fx_options:n { in=fade,start=click,stagger=.15,#1 }
+  }
+\cs_new_protected:Npn \__kkb_cell:nn #1#2
+  {
+    \group_begin:
+    \tl_set:Nn \l__kkb_rank_tl {#1}
+    \__kkb_fx_one:nn {1-}{#2}
+    \group_end:
+  }
+\NewDocumentEnvironment {kkbtableanim} { O{} m +b }
+  {
+    \__kkb_batch:n {by=row,#1}
+    \seq_set_split:Nnn \l__kkb_rows_seq {\\} {#3}
+    \seq_remove_all:Nn \l__kkb_rows_seq {}
+    \tl_clear:N \l__kkb_table_tl
+    \int_zero:N \l_tmpa_int
+    \seq_map_indexed_inline:Nn \l__kkb_rows_seq
+      {
+        \int_compare:nNnT {##1}>{1}{\tl_put_right:Nn \l__kkb_table_tl {\\}}
+        \seq_set_split:Nnn \l__kkb_cells_seq {&}{##2}
+        \seq_map_indexed_inline:Nn \l__kkb_cells_seq
+          {
+            \int_incr:N \l_tmpa_int
+            \int_compare:nNnT {####1}>{1}{\tl_put_right:Nn \l__kkb_table_tl {&}}
+            \tl_put_right:Ne \l__kkb_table_tl
+              {
+                \exp_not:N \__kkb_cell:nn
+                  { \str_case:VnF \l__kkb_fx_by_tl
+                      { {column}{####1} {cell}{\int_use:N \l_tmpa_int} } {##1} }
+                  { \exp_not:n {####2} }
+              }
+          }
+      }
+    \begin{tabular}{#2}\l__kkb_table_tl\end{tabular}
+  } { }
+
+%% Small positive data sets. Native TikZ paths can also use kkb bar directly.
+\fp_new:N \l__kkb_chart_max_fp
+\fp_new:N \l__kkb_chart_sum_fp
+\fp_new:N \l__kkb_chart_angle_fp
+\tl_new:N \l__kkb_chart_value_tl
+\tl_new:N \l__kkb_chart_label_tl
+\tl_new:N \l__kkb_chart_color_tl
+\clist_new:N \l__kkb_chart_data_clist
+\NewDocumentCommand \kkbchart { O{} m }
+  {
+    \group_begin:
+    \__kkb_batch:n {in=bar,start=with,duration=.9,stagger=.22,#1}
+    \clist_set:Nn \l__kkb_chart_data_clist {#2}
+    \fp_zero:N \l__kkb_chart_max_fp
+    \fp_zero:N \l__kkb_chart_sum_fp
+    \clist_map_inline:Nn \l__kkb_chart_data_clist
+      {
+        \seq_set_split:Nnn \l_tmpa_seq {/}{##1}
+        \tl_set:Ne \l__kkb_chart_value_tl {\seq_item:Nn \l_tmpa_seq {2}}
+        \fp_compare:nF {\l__kkb_chart_value_tl > 0}
+          { \msg_error:nnnn {kkbeamer}{bad-animation-value}{chart}{Use~label/positive-value.} }
+        \fp_set:Nn \l__kkb_chart_max_fp {max(\l__kkb_chart_max_fp,\l__kkb_chart_value_tl)}
+        \fp_add:Nn \l__kkb_chart_sum_fp {\l__kkb_chart_value_tl}
+      }
+    \fp_set:Nn \l__kkb_chart_angle_fp {90}
+    \begin{tikzpicture}[x=\kkbunit,y=\kkbunit,inner~sep=0pt]
+      \int_zero:N \l__kkb_chart_index_int
+      \clist_map_inline:Nn \l__kkb_chart_data_clist
+        {
+          \int_incr:N \l__kkb_chart_index_int
+          \tl_set:Ne \l__kkb_rank_tl {\int_use:N \l__kkb_chart_index_int}
+          \seq_set_split:Nnn \l__kkb_cells_seq {/}{##1}
+          \seq_pop_left:NN \l__kkb_cells_seq \l__kkb_chart_label_tl
+          \seq_pop_left:NN \l__kkb_cells_seq \l__kkb_chart_value_tl
+          \seq_pop_left:NNF \l__kkb_cells_seq \l__kkb_chart_color_tl
+            { \tl_set:Ne \l__kkb_chart_color_tl {accent!\int_eval:n {100-16*\int_mod:nn{\l__kkb_chart_index_int-1}{4}}} }
+          \str_if_eq:VnTF \l__kkb_chart_type_tl {pie}
+            {
+              \tl_set:Ne \l__kkb_end_angle_tl
+                { \fp_eval:n {round(\l__kkb_chart_angle_fp-360*\l__kkb_chart_value_tl/\l__kkb_chart_sum_fp,4)} }
+              \tl_set:Nn \l__kkb_fx_in_tl {fade}
+              \fill[kkb~fx={},\l__kkb_chart_color_tl]
+                (0,0)--({108*cos(\fp_to_decimal:N \l__kkb_chart_angle_fp)},{108*sin(\fp_to_decimal:N \l__kkb_chart_angle_fp)})
+                arc[start~angle=\fp_to_decimal:N \l__kkb_chart_angle_fp,
+                    end~angle=\l__kkb_end_angle_tl,radius=108\kkbunit]--cycle;
+              \node at ({147*cos(\fp_eval:n {(\l__kkb_chart_angle_fp+\l__kkb_end_angle_tl)/2})},{147*sin(\fp_eval:n {(\l__kkb_chart_angle_fp+\l__kkb_end_angle_tl)/2})})
+                {\__kkb_fx_one:nn {1-}{\l__kkb_chart_label_tl\enspace\l__kkb_chart_value_tl}};
+              \fp_set:Nn \l__kkb_chart_angle_fp {\l__kkb_end_angle_tl}
+            }
+            {
+              \tl_set:Ne \l__kkb_bar_height_tl { \fp_eval:n {round(185*\l__kkb_chart_value_tl/\l__kkb_chart_max_fp,3)} }
+              \begin{scope}[shift={(\int_eval:n {100*\l__kkb_chart_index_int},0)}]
+                \fill[kkb~fx={},\l__kkb_chart_color_tl] (-32,0) rectangle (32,\l__kkb_bar_height_tl);
+                \node at (0,-24) {\l__kkb_chart_label_tl};
+                \node at (0,\l__kkb_bar_height_tl+21)
+                  {\tl_set:Nn \l__kkb_fx_in_tl {fade}\__kkb_fx_one:nn {1-}{\l__kkb_chart_value_tl}};
+              \end{scope}
+            }
+        }
+    \end{tikzpicture}
+    \group_end:
+  }
+
+%% 文字・単語ごとに開始時刻をずらす。クリック待ちは先頭だけに付ける。
+\cs_new_protected:Npn \__kkb_fx_piece:nn #1#2
+  {
+    \tl_if_blank:nTF {#2}
+      { \space }
+      {
+        \group_begin:
+        \int_compare:nNnT { \l__kkb_fx_part_int } > {0}
+          { \tl_set:Nn \l__kkb_fx_start_tl {with} }
+        \tl_set:Ne \l__kkb_fx_delay_tl
+          { \fp_eval:n { round(\l__kkb_fx_delay_tl + \__kkb_stagger_rank:nn {\l__kkb_fx_part_int}{\l__kkb_parts_int} * \l__kkb_fx_stagger_tl,5) } }
+        \tl_if_empty:NF \l__kkb_fx_id_tl
+          { \tl_put_right:Ne \l__kkb_fx_id_tl { .\int_use:N \l__kkb_fx_part_int } }
+        \__kkb_fx_one:nn {#1} {#2}
+        \group_end:
+        \int_incr:N \l__kkb_fx_part_int
+      }
+  }
+\NewDocumentCommand \kkbanimatetext { D<>{1-} O{} m }
+  {
+    \group_begin:
+    \__kkb_fx_options:n { in=fade,#2 }
+    \int_zero:N \l__kkb_fx_part_int
+    \str_if_eq:VnTF \l__kkb_fx_by_tl {word}
+      {
+        \seq_set_split:Nnn \l_tmpa_seq { ~ } {#3}
+        \int_set:Nn \l__kkb_parts_int {\seq_count:N \l_tmpa_seq}
+        \seq_map_indexed_inline:Nn \l_tmpa_seq
+          {
+            \int_compare:nNnT {##1} > {1} { \space }
+            \__kkb_fx_piece:nn {#1} {##2}
+          }
+      }
+      {
+        \int_zero:N \l__kkb_parts_int
+        \text_map_inline:nn {#3} { \tl_if_blank:nF {##1}{\int_incr:N \l__kkb_parts_int} }
+        \text_map_inline:nn {#3} { \__kkb_fx_piece:nn {#1} {##1} }
+      }
+    \group_end:
+  }
+%% 箇条書きの各項目を、折り返しと行頭記号を含めて動かす。
+\seq_new:N \l__kkb_steps_seq
+\NewDocumentEnvironment {kkbsteps} { O{} +b }
+  {
+    \seq_set_split:Nnn \l__kkb_steps_seq { \item } {#2}
+    \seq_remove_all:Nn \l__kkb_steps_seq { }
+    \__kkb_batch:n { in=rise,start=click,stagger=0.15,#1 }
+    \seq_map_indexed_inline:Nn \l__kkb_steps_seq
+      {
+        \par\noindent
+        \group_begin:
+        \tl_set:Nn \l__kkb_rank_tl {##1}
+        \tl_if_empty:NF \l__kkb_fx_id_tl { \tl_put_right:Nn \l__kkb_fx_id_tl {.##1} }
+        \__kkb_fx_one:nn {1-}
+          { \begin{minipage}{\linewidth}\begin{itemize}\item ##2\end{itemize}\end{minipage} }
+        \group_end:
+        \par
+        \int_compare:nNnT {##1} < {\seq_count:N \l__kkb_steps_seq} { \medskip }
+      }
+  } { }
+
+%% 同じ式片には同じ ID を付ける。式そのものを PDF のタグ名にしない。
+%% 数式の中の whatsit で境界を示すので、演算子のアキは TeX が決める。
+\prop_new:N \g__kkb_terms_prop
+\prop_new:N \l__kkb_occurrences_prop
+\seq_new:N \l__kkb_terms_seq
+\tl_new:N \l__kkb_term_tl
+\tl_new:N \l__kkb_occurrence_tl
+\tl_new:N \l__kkb_formula_tl
+\tl_new:N \l__kkb_formula_id_tl
+\tl_new:N \l__kkb_math_body_tl
+\bool_new:N \l__kkb_distribute_bool
+%% \left ... \right の内側で増やした出現回数が \right で戻らないよう、
+%% 数式を組み始める前に行全体の ID を決める。
+\cs_new_protected:Npn \__kkb_math_term:nn #1#2
+  {
+    \prop_get:NnNF \g__kkb_terms_prop {#2} \l__kkb_term_tl
+      {
+        \tl_set:Ne \l__kkb_term_tl { \int_eval:n { \prop_count:N \g__kkb_terms_prop + 1 } }
+        \prop_gput:NnV \g__kkb_terms_prop {#2} \l__kkb_term_tl
+      }
+    \prop_get:NnNTF \l__kkb_occurrences_prop {#2} \l__kkb_occurrence_tl
+      { \tl_set:Ne \l__kkb_occurrence_tl { \int_eval:n { \l__kkb_occurrence_tl + 1 } } }
+      { \tl_set:Nn \l__kkb_occurrence_tl {1} }
+    \prop_put:NnV \l__kkb_occurrences_prop {#2} \l__kkb_occurrence_tl
+    \tl_put_right:Ne \l__kkb_math_body_tl
+      {
+        \exp_not:N \__kkb_math_output:nn
+          { math.#1.\l__kkb_term_tl.\l__kkb_occurrence_tl } { \exp_not:n {#2} }
+      }
+  }
+\cs_new_protected:Npn \__kkb_math_output:nn #1#2
+  {
+    \tl_set:Nn \l__kkb_fx_id_tl {#1}
+    \int_gincr:N \g__kkb_anim_index_int
+    \__kkb_fx_begin:
+    \regex_match:nnT { [a-zA-Z0-9] } {#2} { \__kkb_anim_tag:n { factor } }
+    #2 \pdfextension literal~page~ { EMC }
+  }
+\NewDocumentCommand \kkbmath { O{eq} m }
+  {
+    \group_begin:
+    \tl_set:Nn \l__kkb_formula_id_tl {eq}
+    \__kkb_fx_name:Nn \l__kkb_formula_id_tl {#1}
+    \tl_set_eq:NN \l__kkb_fx_duration_tl \l__kkb_anim_duration_tl
+    \prop_clear:N \l__kkb_occurrences_prop
+    \tl_set:Nn \l__kkb_formula_tl {#2}
+    \tl_if_in:NnF \l__kkb_formula_tl { & }
+      {
+        \bool_if:NT \l__kkb_distribute_bool
+          {
+            \regex_match:nnT { \A [a-zA-Z0-9()=+\-\s]+ \Z } {#2}
+              { \regex_replace_all:nnN { ([a-zA-Z()]) } { \cT\& \1 \cT\& } \l__kkb_formula_tl }
+          }
+        \clist_map_inline:nn { =,+,-,\times,\cdot,\le,\ge,\approx,\Rightarrow }
+          { \tl_replace_all:Nnn \l__kkb_formula_tl {##1} { & ##1 & } }
+      }
+    \seq_set_split:NnV \l__kkb_terms_seq { & } \l__kkb_formula_tl
+    \seq_remove_all:Nn \l__kkb_terms_seq { }
+    \tl_clear:N \l__kkb_math_body_tl
+    \seq_map_inline:Nn \l__kkb_terms_seq
+      {
+        \bool_if:nTF { \l__kkb_anim_slide_bool && !\l__kkb_fx_inside_bool }
+          { \__kkb_math_term:nn {\l__kkb_formula_id_tl} {##1} }
+          { \tl_put_right:Nn \l__kkb_math_body_tl {##1} }
+      }
+    \ensuremath{ \l__kkb_math_body_tl }
+    \group_end:
+  }
+\seq_new:N \l__kkb_lines_seq
+\cs_new_protected:Npn \__kkb_equation:n #1
+  { \par\noindent\makebox[\linewidth][c]{$\displaystyle\kkbmath{#1}$}\par }
+\NewDocumentEnvironment {kkbderive} { O{0.8} +b }
+  {
+    \seq_set_split:Nnn \l__kkb_lines_seq { \\ } {#2}
+    \seq_remove_all:Nn \l__kkb_lines_seq { }
+    %% Simple distributive products only. Explicit & still takes precedence.
+    \regex_match:nnT { [a-zA-Z0-9] \s* \( [a-zA-Z0-9\s]+ [+\-] [a-zA-Z0-9\s]+ \) } {#2}
+      { \bool_set_true:N \l__kkb_distribute_bool }
+    \str_if_eq:eeTF { \beamer@currentmode } {beamer}
+      {
+        \bool_if:NT \l__kkb_anim_slide_bool
+          {
+            \int_compare:nNnT { \beamer@slidenumber } > {1}
+              {
+                \keys_set:nn {kkbeamer/animation} { transition=morph,duration={#1} }
+                \__kkb_anim_apply:N \l__kkb_anim_transition_tl
+              }
+          }
+        \seq_map_indexed_inline:Nn \l__kkb_lines_seq
+          { \only<##1>{ \__kkb_equation:n {##2} } }
+      }
+      { \seq_map_inline:Nn \l__kkb_lines_seq { \__kkb_equation:n {##1} \medskip } }
+  } { }
+\AtBeginDocument{
+  \pdfstringdefDisableCommands{
+    \def\kkbmorph#1#2{#2}
+    \let\kkbanimate\@firstofone
+    \let\kkbanimatetext\@firstofone
+  }
+}

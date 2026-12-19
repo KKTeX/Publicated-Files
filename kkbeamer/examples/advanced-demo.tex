@@ -1,0 +1,140 @@
+% bash tools/build.sh examples/advanced-demo.tex
+% node tools/animation-preview.mjs build/advanced-demo.pdf
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\usepackage{tikz}
+\kkbeamersetup{
+  geometry={paper=16:9,margin=64,valign=middle},
+  color={ink=152E35,surface=FCFCF7,accent=006957},
+  animation={duration=.55,transition=fade},
+}
+\setbeamertemplate{navigation symbols}{}
+\definecolor{sea}{HTML}{006957}
+\definecolor{mint}{HTML}{C5E9DC}
+\definecolor{fire}{HTML}{D94B24}
+\definecolor{slate}{HTML}{152E35}
+\definecolor{rulegray}{HTML}{CBD5CD}
+\kkbNewAnimation{notice}{emphasis=pulse,duration=.6}
+\kkbNewAnimation{answer}{in=rise,duration=.4}
+\newenvironment{board}{%
+  \begin{tikzpicture}[x=\kkbunit,y=\kkbunit,every node/.style={inner sep=0pt}]
+  \path[use as bounding box] (0,0) rectangle (832,420);
+}{\end{tikzpicture}}
+\newcommand\smalltitle[1]{{\color{sea}\kkbfontsize{17}\bfseries #1}}
+\newcommand\labeltop[2]{%
+  \node[anchor=west] at (0,397) {\smalltitle{#1}};
+  \node[anchor=west,font=\bfseries\kkbfontsize{40}] at (0,335) {#2};
+  \draw[rulegray] (0,285)--(832,285);}
+\newcommand\buttontext[1]{%
+  \tikz[baseline=(b.base)]\node[fill=sea,rounded corners=5\kkbunit,text=white,
+    font=\kkbfontsize{22}\bfseries,inner xsep=22\kkbunit,inner ysep=12\kkbunit] (b) {#1};}
+\newcommand\ball{\tikz\fill[fire] (0,0) circle[radius=15\kkbunit];}
+\newcommand\ring{\tikz\draw[sea,line width=2.6\kkbunit] (0,0) circle[radius=22\kkbunit];}
+\begin{document}
+\begin{frame}
+  \begin{board}
+    \node[anchor=west] at (0,384) {\smalltitle{kkbeamer\quad / \quad MATHEMATICS}};
+    \node[anchor=west,font=\kkbfontsize{52}\bfseries] at (0,256)
+      {\kkbanimatetext[in=rise,stagger=.065]{放物線を動かす}};
+    \node[anchor=west,font=\kkbfontsize{37}] at (0,166)
+      {\kkbanimate[in=wipe,delay=.65]{$y=x^2-4x+3$}};
+    \node[anchor=west] at (0,37) {\smalltitle{式を変形して、頂点の位置を見つけよう。}};
+    \draw[rulegray] (475,104)--(832,104);
+    \draw[sea,line width=4\kkbunit] (487,359) parabola bend (655,104) (823,359);
+    \node at (487,359) {\kkbanimate[route={42/112,84/191,126/239,168/255},
+       smooth,duration=1.55,delay=.2,emphasis=pulse]{\ball}};
+    \node at (655,104) {\ring};
+  \end{board}
+\end{frame}
+
+% 1 行が 1 ページになる。handout では 3 行を同じページに並べる。
+\begin{frame}
+  \noindent\smalltitle{01\quad / \quad 平方完成}\par\bigskip
+  {\kkbfontsize{37}\bfseries $x$ の項を平方の形にまとめる\par}
+  \vspace{28\kkbunit}
+  {\kkbfontsize{46}
+    \begin{kkbderive}[.95]
+      y=x^2-4x+3 \\
+      y=x^2-4x+4-1 \\
+      y &=& (x-2)^2 &-& 1
+    \end{kkbderive}}
+  \vspace{35\kkbunit}
+  \centering\textcolor{sea}{$x^2-4x+4=(x-2)^2$}
+\end{frame}
+
+% 曲線と頂点は一つの図として扱う。元の位置は点線で残す。
+\begin{frame}[kkb={animation/transition=push}]
+  \begin{board}
+    \node[anchor=west] at (0,397) {\smalltitle{02\quad / \quad 平行移動}};
+    \node[anchor=west,font=\kkbfontsize{38}\bfseries] at (0,318) {右に 2、下に 1};
+    \node[anchor=west,font=\kkbfontsize{31}] at (0,222) {\kkbobject{base}{$y=x^2$}};
+    \node[anchor=west,font=\kkbfontsize{31}] at (0,146) {\kkbobject{right}{$y=(x-2)^2$}};
+    \node[anchor=west,font=\kkbfontsize{31}] at (0,70) {\kkbobject{down}{$y=(x-2)^2-1$}};
+    \begin{scope}[shift={(538,135)},x=54\kkbunit,y=54\kkbunit]
+      \draw[rulegray,step=1] (-2,-2) grid (5,5);
+      \draw[slate,->] (-2.3,0)--(5.4,0) node[right=3pt] {$x$};
+      \draw[slate,->] (0,-2.2)--(0,5.2) node[above=2pt] {$y$};
+      \draw[sea!55,densely dashed,line width=1.6\kkbunit] (-2,4) parabola bend (0,0) (2,4);
+      \node[below=3pt] at (0,-2) {$0$};
+      \node[below=3pt] at (2,-2) {$2$};
+      \node[left=3pt] at (-2,-1) {$-1$};
+      \node at (0,0) {\kkbobject{curve}{%
+        \begin{tikzpicture}[x=54\kkbunit,y=54\kkbunit,baseline=0pt]
+          \draw[sea,line width=3.5\kkbunit] (-2,4) parabola bend (0,0) (2,4);
+          \fill[fire] (0,0) circle[radius=8\kkbunit];
+          \path[use as bounding box] (-2,-4) rectangle (2,4);
+        \end{tikzpicture}}};
+    \end{scope}
+  \end{board}
+  \kkbplay{base}{style=notice,start=with}
+  \kkbplay{curve}{move={108,0},duration=1}
+  \kkbplay{right}{style=notice,start=with}
+  \kkbplay{curve}{move={0,54},duration=.8}
+  \kkbplay{down}{style=notice,start=with}
+\end{frame}
+
+% ヒントと解答を好きな順に開く。もう一度押すと閉じる。
+\begin{frame}
+  \begin{board}
+    \labeltop{03\quad / \quad 確認問題}{頂点の座標は？}
+    \node[anchor=west,font=\kkbfontsize{38}] at (0,226) {$y=(x-2)^2-1$};
+    \node[anchor=west] at (0,135) {\kkbobject{hint}{\buttontext{ヒント}}};
+    \node[anchor=west,font=\kkbfontsize{26}] at (185,135)
+      {\kkbanimate[trigger=hint,in=wipe]{$(x-2)^2$ が最小になるのは $x=2$ のとき。}};
+    \node[anchor=west] at (0,46) {\kkbobject{answer}{\buttontext{答え}}};
+    \node[anchor=west,font=\kkbfontsize{34},text=fire] at (185,46)
+      {\kkbanimate[trigger=answer,style=answer]{頂点は $(2,-1)$}};
+  \end{board}
+\end{frame}
+
+% 移動先の名前だけを書けば、図の位置を変えてもそこに着く。
+\begin{frame}[kkb={animation/transition=wipe}]
+  \begin{board}
+    \labeltop{04\quad / \quad 名前で指定}{点を順番にたどる}
+    \draw[rulegray,dashed,line width=1.5\kkbunit] (92,102)--(416,102)--(740,102);
+    \node at (92,102) {\ring};
+    \node at (416,102) {\kkbobject{B}{\ring}};
+    \node at (740,102) {\kkbobject{C}{\ring}};
+    \node at (92,102) {\kkbobject{point}{\ball}};
+    \node at (92,48) {$A$};
+    \node at (416,48) {$B$};
+    \node at (740,48) {$C$};
+  \end{board}
+  \kkbplay{point}{to=B,path=arc,duration=.9}
+  \kkbplay{point}{to=C,path=arc,duration=.9}
+  \kkbplay{point}{home,duration=1}
+  \kkbplay{B,C}{style=notice,start=after,stagger=.18}
+\end{frame}
+
+\begin{frame}
+  \noindent\smalltitle{05\quad / \quad まとめ}\par\bigskip
+  {\kkbfontsize{40}\bfseries 放物線の頂点を求めるには\par}
+  \bigskip
+  {\kkbfontsize{28}
+  \begin{kkbsteps}[in=rise]
+    \item 二次式を $y=(x-a)^2+b$ の形にする。
+    \item $y=x^2$ のグラフを横に $a$、縦に $b$ だけ動かす。
+    \item 頂点の座標は \textcolor{sea}{$(a,b)$} になる。
+  \end{kkbsteps}}
+\end{frame}
+\end{document}

@@ -1,5 +1,9 @@
 %% kkbeamer-code.sty — ソースコードの枠（中身は KKluaverb で生のまま組む）
 %%
+%% Copyright (c) 2026 Kosei Kawaguchi (a.k.a. KKTeX)
+%% Released under the MIT License (see LICENSE.md)
+%% kkbeamer v0.1.0 (2026-12-18)
+%%
 %% ■ 使い方
 %%   \kkbNewCodeBox[<\NewTColorBox の前置き>]{<名前>}{<tcolorbox のキー>}
 %%       コードを生のまま書ける箱の環境を作る（\kkbNewBox と同じ箱に、tcolorbox のスタイル kkb rawcode が付く）。
@@ -38,7 +42,7 @@
 %%   \colorlet{codekeyword}{…} のように定義すれば、そちらが使われる。
 %%   KKluaverb の命令（\KKverb|…|、\KKvSetMap など）はそのまま使える。
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesExplPackage{kkbeamer-code}{2026-12-17}{0.2.0}
+\ProvidesExplPackage{kkbeamer-code}{2026-12-18}{0.1.0}
   {kkbeamer: code boxes typeset raw with KKluaverb}
 \RequirePackage{KKluaverb}
 \RequirePackage{tcolorbox}
@@ -113,7 +117,10 @@
         kkbeamer.code.lines_end(
           \dim_to_decimal_in_sp:n
             { \kvtcb@left@rule + \kvtcb@boxsep + \kvtcb@leftupper - \l__kkbeamer_code_markin_dim } ,
-          \dim_to_decimal_in_sp:n { 2 \kkbunit } )
+          \dim_to_decimal_in_sp:n { 2 \kkbunit } ,
+          \bool_if:NTF \l__kkb_anim_slide_bool
+            { "\luaescapestring{\kkbeamer@focuslines}", "\luaescapestring{\kkbeamer@codemorph}" }
+            { "", "" } )
       }
   }
 %% 1つの項目「範囲/色」: 範囲を n か n-m に分け、色の箱を作って Lua に渡す
@@ -172,6 +179,8 @@
   number color/.style = {kkb code number color={#1}},
   number width/.style = {kkb code number width={#1}},
   highlight/.style = {kkb code highlight={#1}},
+  focus lines/.store in = \kkbeamer@focuslines,
+  morph code/.store in = \kkbeamer@codemorph,
   mark lines/.style = {kkb code mark lines={#1}},
   mark width/.style = {kkb code mark width={#1}},
   mark inset/.style = {kkb code mark inset={#1}},
@@ -183,7 +192,7 @@
   %% 名前は kkb rawcode（kkb code は行内の箱 \code の名前と重なるため使わない）
   kkb rawcode/.style = {
     code font=\ttfamily, code color=ink, number color=muted, number width=2.4em, highlight=none,
-    autoxspacing=false, mark lines={}, mark width=5, mark inset=8,
+    autoxspacing=false, focus lines={}, morph code={}, mark lines={}, mark width=5, mark inset=8,
     %% 箱の中身はコードなので、地の書体も code font にする（行送りも code font のものになる）
     fontupper=\kkbeamer@codefont,
     before upper app={%

@@ -1,5 +1,7 @@
 # kkbeamer
 
+[README の PDF](README.pdf) ／ [LuaLaTeX 原稿](README.tex)
+
 カスタム性を最優先にした beamer テーマ。色・フォント・型・部品・寸法を `\kkbeamersetup` の key=value で差し替えられるようにする。LuaLaTeX 専用。
 
 ```latex
@@ -55,11 +57,242 @@
 |---|---|
 | `examples/guide.tex` | kkbeamer と look=ivory の使い方を、ivory で組んだスライド（34 枚）。書き方のページは、左にコード、右にその組み上がり |
 | `examples/guide-en.tex` | guide の英語版（34 枚。同じページを同じ順に組む。look=ivory に `font={script=latin}`） |
+| `examples/animation-demo.tex` | 1 から 5 までの和を図で示す。フェード・プッシュ・ワイプを使う（5 ページ、配布用は 4 ページ） |
+| `examples/motion-demo.tex` | 文字・図・経路・モーフの見本（10 ページ） |
+| `examples/studio-demo.tex` | 線描画、カメラ、分配法則、データ、コード、特殊効果（14 ページ、配布用は 12 ページ） |
+| `examples/rare-demo.tex` | 動きの標本室。紙吹雪、手描きの印、点が残す軌跡など（8 ページ） |
+| `examples/advanced-demo.tex` | 放物線を動かす。平方完成の途中式、グラフの平行移動、ヒントと答えの開閉（8 ページ、配布用は 6 ページ） |
 
 ```sh
 bash tools/build.sh --render examples/guide.tex
 bash tools/build.sh --render examples/guide-en.tex   # 英語版
 ```
+
+## アニメーション（`animation`）
+
+[アニメーションマニュアル](viewer/animation.md) に、TeX64 での再生手順、[コマンド早見表](viewer/animation.md#コマンド早見表)、[効果名一覧](viewer/animation.md#効果名一覧)、[Ivory MV 全 18 枚の解説](viewer/animation.md#実例-ivory-mv) をまとめた。
+
+通常の PDF には文字や図をそのまま残す。オブジェクトの動きは対応プレイヤーで再生できる。見本は `examples/motion-demo.tex`（10 ページ）。対応する TeX64 開発版では `node tools/tex64-preview.mjs` で実演を開ける。開発版の接続方法、ブラウザでの再生方法、PDF.js からの使い方は [viewer/README.md](viewer/README.md) にまとめた。
+
+```sh
+bash tools/build.sh examples/motion-demo.tex
+node tools/animation-preview.mjs build/motion-demo.pdf  # build/motion-demo.html
+node tools/animation-gallery.mjs                      # build/animation-gallery.html で効果を選んでコードをコピー
+```
+
+### 式変形を一行ずつ見せる
+
+```latex
+\begin{frame}{平方完成}
+  \begin{kkbderive}
+    y=x^2-4x+3 \\
+    y=x^2-4x+4-1 \\
+    y &=& (x-2)^2 &-& 1
+  \end{kkbderive}
+\end{frame}
+```
+
+`\\` で区切ると、通常の PDF では 1 行ずつページを送り、`handout` と `trans` では全行を縦に並べる。フレームの先頭からオーバーレイ番号を使うので、式変形だけのフレームに入れるとよい。`\begin{kkbderive}[.6]` で切り替えを 0.6 秒にする（既定は 0.8 秒）。
+
+プレイヤーでは同じ項が次の位置に移る。`=`、`+`、`-`、`\times`、`\cdot`、`\le`、`\ge`、`\approx`、`\Rightarrow` で自動分割する。区切りを自分で決める行では、上の最終行のように `&` を置く。その行では自動分割を行わない。対応は TeX の記述で決めるため、同じ意味の別表記は別の項として扱う。自分でフレームを分ける場合は `transition=morph` と `\kkbmath[式の名前]{x+1=y}` を使う。複数の式には別々の名前を付ける。
+
+### クリックで説明を進める
+
+```latex
+\begin{frame}{頂点を求めよう}
+  \kkbobject{hint}{ヒント}\quad
+  \kkbanimate[trigger=hint,in=wipe]{平方完成してみよう。}
+  \begin{kkbsteps}
+    \item $x^2-4x+4$ を $(x-2)^2$ にまとめる。
+    \item 頂点は $(2,-1)$。
+  \end{kkbsteps}
+\end{frame}
+```
+
+「ヒント」を押すと説明が開き、もう一度押すと閉じる。ほかの場所をクリックすると箇条書きが一つずつ現れる。`kkbsteps` は一段の箇条書き用。`[start=with,stagger=.2]` なら 0.2 秒間隔で自動的に現れる。静止 PDF ではヒントも答えも見える。
+
+### 同じ図を続けて動かす
+
+```latex
+\kkbNewAnimation{notice}{emphasis=pulse,duration=.6}
+\begin{frame}
+  \kkbobject{point}{$\bullet$}\hfill\kkbobject{goal}{$\circ$}
+  \kkbplay{point}{move={80,0}}
+  \kkbplay{point}{to=goal,path=arc,duration=.9}
+  \kkbplay{goal}{style=notice,start=with}
+  \kkbplay{point}{home}
+\end{frame}
+```
+
+1 回目で点が右に 80 移り、2 回目で弧を描いて丸の中心に移る。丸も同時に強調される。3 回目で点が元に戻る。
+
+- `\kkbplay{名前}{設定}` は本文中の効果に続き、記述順に実行する。既定は `start=click,out-start=after`。`\kkbplay<2>{a,b}{style=notice,stagger=.1}` なら 2 枚目のオーバーレイで a と b を 0.1 秒ずらして強調する。`style` より後ろの指定で秒数などを上書きできる。
+- `move={横,縦}` は現在地からの移動量。右と下が正。`to` は相手の組版時の位置を使う。`home` は元の位置・角度・倍率に戻す。
+- 自由な経路は効果一覧の「移動経路」→「経路を描く」で作れる。クリックで点を足し、ドラッグで移動して、コードをコピーする。`smooth` で点を通る曲線にし、`orient` で進行方向に向ける。
+
+`examples/advanced-demo.tex` はこれらを一緒に使う見本。`node tools/animation-preview.mjs build/advanced-demo.pdf` で操作できる HTML、`node tools/animation-video.mjs build/advanced-demo.pdf` で無音の MP4 を作れる。必要なソフトとオプションは [再生方法](viewer/README.md) を参照。
+
+### 文字・数式・図を動かす
+
+```latex
+\begin{frame}{平方完成}
+  $x^2+6x+5$\par
+  \kkbanimate[in=wipe,start=click]{$=x^2+6x+9-4$}\par
+  \kkbanimate[in=rise,emphasis=highlight,start=click]{$=(x+3)^2-4$}
+\end{frame}
+```
+
+- `\kkbanimate[設定]{内容}` は内容を一つの横箱にする。オプションを省くとフェードイン。数式は `{$...$}`、画像は `{\includegraphics{...}}`、TikZ は絵全体を囲むか、ノードの中に書く。入れ子では一番外側を動かす。
+- `\kkbanimate<2->[in=zoom]{答え}` と書くと、通常の PDF でも 2 ページ目から答えが出る。表示前は幅と高さを確保する。`start=click` だけでは PDF のページは増えない。配布時にも段階を分けたいときは beamer のオーバーレイを併用する。
+- `\begin{kkbanimation}[in=fly]{.6\linewidth} ... \end{kkbanimation}` は幅を指定し、複数段落や箱をまとめて動かす。オーバーレイ指定は環境名の直後に書く。
+- `\kkbanimatetext[in=rise,by=letter,stagger=.06]{順に見せる}` は文字ごとに動かす。`by=word` は空白で区切る。装飾命令や数式を含まない短いテキスト向け。文字ごとに箱を分けるため、通常のカーニングや合字は引き継がれない。
+
+| オブジェクトのキー | 既定値 | 意味 |
+|---|---|---|
+| `in`, `emphasis`, `path`, `out` | それぞれ `none` | 登場 → 強調と移動を同時に再生 → 退場。必要な種類だけ指定する |
+| `start`, `out-start` | `with`, `click` | 最初の動作と退場の開始。`click` は次のクリック、`with` は直前と同時、`after` は直前までの動作が終わった後 |
+| `duration`, `delay`, `hold` | 共有の秒数、0、0 | 1 動作の秒数、開始の遅延、退場前の待ち時間 |
+| `repeat`, `reverse` | 1、`false` | 強調・移動を 1〜99 回繰り返す。往復は `reverse`。強調・移動がなければ登場、登場もなければ退場を繰り返す |
+| `ease` | `smooth` | 加減速。`linear`、`in`、`out`、`spring` も選べる |
+| `direction` | `right` | 飛び込みなどの進行方向。`left`, `up`, `down`, `up-right`, `up-left`, `down-right`, `down-left` も使える |
+| `dx`, `dy` | 160、0 | 移動の基準ベクトル。用紙幅を `design-width` として右と下が正。閉じた経路では大きさと向きを決める |
+| `route` | なし | `route={90/-60,200/0,250/50}` のように元の位置からの整数座標を順に指定し、折れ線で結ぶ |
+| `scale`, `angle`, `color` | 1.3、360、`F29B32` | 強調の拡大倍率、時計回りの回転角（度）、色（6 桁の 16 進数） |
+| `id` | 自動 | ページ間で同じ要素に付ける名前。英数字、ハイフン、ピリオド、下線で 1〜48 字。ページ内で重複させない |
+| `by`, `stagger` | `letter`、0.05 | `\kkbanimatetext` で分ける単位と開始間隔（秒） |
+
+同じフレームの続きでは、前のページにあった要素の登場は繰り返さない。`\only` などで対象の順番が変わる場合は `id` を明示する。クリックで要素が消える指定も、静止 PDF では消える前の状態で残る。
+
+### モーフ
+
+前後のページで同じ ID を付け、移動先に `transition=morph` を指定する。位置・大きさはそれぞれのページで組んだ結果から決まる。中身が違えば移動しながらフェードで入れ替わる。
+
+```latex
+\begin{frame}
+  \kkbmorph{eq}{$a^2+b^2=c^2$}
+\end{frame}
+\begin{frame}[kkb={animation={transition=morph,duration=.9}}]
+  \hfill{\Large\kkbmorph{eq}{$a^2+b^2=c^2$}}
+\end{frame}
+```
+
+### 画面切り替え
+
+切り替え先のフレームに指定する。例えば、フレームが変わるときはプッシュ、同じフレームで答えが出るときはフェードにする。
+
+```latex
+\kkbeamersetup{animation={transition=push, overlay=fade, duration=0.4}}
+\begin{frame}{問題}
+  $1+2+3+4+5=$\uncover<2->{$15$}
+\end{frame}
+
+% このフレームに入るときだけワイプ。次のフレームでプッシュに戻る
+\begin{frame}[kkb={animation={transition=wipe, duration=0.55}}]{解き方}
+  同じ階段を二つ合わせると、5 行 6 列の長方形になる。
+\end{frame}
+```
+
+| キー | 既定値 | 効果 |
+|---|---|---|
+| `transition` | `none` | フレームの最初のページに入るとき |
+| `overlay` | `none` | 同じフレームの 2 ページ目以降に進むとき（`\pause`、`\uncover` など） |
+| `direction` | `right` | プッシュ・ワイプなどの進行方向。`left`, `up`, `down` も使える |
+| `duration` | `0.35` | 切り替えにかける秒数（0.001〜3600）。ページは自動で進まない |
+| `enabled` | `true` | `false` で kkbeamer の画面切り替えと要素のアニメーションをまとめて切る |
+
+`transition` と `overlay` には `none`（指定なし）、`fade`（徐々に重ねる）、`push`（左から新しいページで押し出す）、`wipe`（左から順に見せる）を指定できる。ページ全体に効く。本文で `\transfade<2>[duration=0.2]` などを直接書くと、そのページではそちらが優先される。
+
+標準の切り替え効果は beamer の命令で PDF のページ属性 `/Trans` に記録する。対応していないビューアでも、通常のページ送りで同じ内容を読める。`handout` と `trans` では kkbeamer の効果を自動で切る。重ねて表示する内容の選び方は、通常どおり beamer のオーバーレイ指定に従う。
+
+モーフなど PDF 標準に対応する効果がない場合は、PDF 側にフェードを指定する。PDF の閲覧ソフトによっては全画面表示が必要な場合や、効果が再生されない場合がある。
+
+### 線を描き、式の一部に注目する
+
+見本は [examples/studio-demo.tex](examples/studio-demo.tex)。`bash tools/build.sh examples/studio-demo.tex` の後、`node tools/animation-preview.mjs build/studio-demo.pdf` で操作できる HTML を作る。`node tools/animation-gallery.mjs --studio` は、今回の登場・退場・強調を選んで試せる一覧を作る。
+
+```latex
+\begin{frame}
+  \begin{tikzpicture}
+    \draw[kkb draw=2,thick] (0,0) parabola (3,2);
+    \draw[kkb scan=1.5,blue] (0,0) -- (3,0);
+  \end{tikzpicture}
+  \kkbanimate[emphasis=spotlight,start=click,duration=2]{$y=x^2$}
+\end{frame}
+```
+
+- `kkb draw` は線を描く（既定 1.5 秒）。`kkb scan` は光を走らせる（既定 1.2 秒）。続けて行うときは `\draw[kkb fx={in=draw,emphasis=scan,duration=2,color=FFD369}] ...;` と書く。消すときは `out=draw`。一筆ごとに指定する。塗りつぶし、複雑なクリップ、画像、文字の輪郭は対象外。線の情報を取得できないときは横方向に表示する。
+- `spotlight` は対象を残して周囲を暗くする。既存の要素なら `\kkbplay{formula}{emphasis=spotlight,duration=2}` を使う。実際の ID には半角英数字などを使う。
+- `\kkbcamera{graph}` は `\kkbobject{graph}{...}` に寄る。`\kkbcamera[scale=2.5,duration=1]{formula}` で次の対象に移り、`\kkbcamera{home}` で全景に戻る。既定はクリックで開始、2 倍、0.85 秒。対象やページの端が切れないよう倍率と位置を調整する。`home` はカメラで予約した名前。
+
+### 式を分ける、まとめる
+
+```latex
+\begin{frame}
+  \begin{kkbderive}[1.2]
+    a(b+c) \\ ab+ac \\ a(b+c)
+  \end{kkbderive}
+\end{frame}
+```
+
+同じ式片が一つから複数に増えたときはコピーが移動し、減ったときは一つに集まる。上のように英数字と括弧、加減号などで書いた単純な分配式では文字単位で分ける。複雑な式の区切りは `a&(&b&+&c&)` と `a&b&+&a&c` のように指定する。式の正しさや同値性は判定しない。
+
+### 数値・グラフ・表・コード
+
+```latex
+\begin{frame}
+  \kkbcount[duration=2,decimals=2]{0}{3.14}\par
+  \kkbchart{A/12/blue,B/18/orange}\quad
+  \kkbchart[type=pie,start=click]{A/12/blue,B/18/orange}
+\end{frame}
+\begin{frame}
+  \begin{kkbtableanim}[by=column]{lrr}
+    月 & 4月 & 5月 \\
+    人数 & 12 & 18
+  \end{kkbtableanim}
+\end{frame}
+```
+
+- `\kkbcount` は始値から終値まで表示する。`decimals` は 0〜5（既定 0）。中間値はブラウザで描くため書体に差が出る。完了時と通常の PDF には TeX で組んだ終値を使う。
+- `\kkbchart` は少数の正のデータを `名前/値/色` で指定する。色は省略可。棒グラフは最大値に合わせて伸び、円グラフは扇形とラベルが順に現れる。自分で描く棒は `\fill[kkb bar=1,blue] (0,0) rectangle (1,3);` で下から伸ばせる。
+- `kkbtableanim` は単純な `tabular` 向け。`by=row`（既定）、`column`、`cell` の単位でクリック表示する。`start=with,stagger=.25` で自動表示もできる。結合セルや罫線コマンドを含む表には従来の表環境を使う。
+- `codeblock` や `terminal` の開始行に `[focus lines={1|2-3|4}]` を付けると、クリックごとに 1 行目、2〜3 行目、4 行目を強調する。`morph code=area` のように同じ名前を付け、次のフレームで `transition=morph` を指定すると、内容が同じ行が新しい位置に移る。変更された行はフェードする。静止 PDF では全行が読める。
+
+### 文字や図を連動させる
+
+- `\kkbanimatetext[in=domino,order=center-out,stagger=.1]{MOTION}` で中央から倒す。`order` は `forward`、`backward`、`center-out`、`edges-in`。`\kkbplay{a,b,c}{in=magnet,order=edges-in,stagger=.2}` でも使える。`typewriter` と `scramble` には一文字ずつ動く `\kkbanimatetext` が向いている。
+- `\begin{kkbsteps}[dim]` は次の項目が登場すると、前の項目を薄くする。
+- `\kkbanimate[emphasis=breathing,duration=2,repeat=until-click]{注目}` は次のクリックまで繰り返す。通常の進行に沿う強調や移動向け。自動再生と動画は 1 周を目安に次に進む。
+- TikZ のノード `(A)`、`(B)` の内容を `\kkbobject{a}{...}`、`\kkbobject{b}{...}` として、`\draw[->,kkb connect=a/b] (A)--(B);` と書く。移動に合わせて直線の向きと長さが変わる。接続位置は対象の外接矩形から近似する。静止 PDF は指定した元の線になる。
+
+### 少し変わった動き
+
+`examples/rare-demo.tex` は、図の登場・退場、式に付ける印、点が描く曲線をまとめた見本。`node tools/animation-gallery.mjs` で生成した一覧で「紙・曲線など」を押すと、日本語の名前を見ながら順に試せる。
+
+```latex
+\begin{frame}[kkb={animation={transition=split-flap,duration=1}}]
+  \kkbanimate[in=confetti,out=sand,duration=1.4]{答えは}
+  \kkbanimate[emphasis=encircle,color=E5542C,start=click]{$42$}
+\end{frame}
+\begin{frame}
+  \centering
+  \kkbanimate[path=lissajous,trace,dx=240,color=E5542C,
+              duration=4,ease=linear]{$\bullet$}
+\end{frame}
+```
+
+- `confetti` は紙片が集まり、`sand` は細かい粒が集まる。`out` に使うと散っていく。紙を折り畳む `accordion`、インクのにじみ `ink`、網点 `halftone` なども登場・退場・画面切り替えに共通して使える。
+- `encircle` は手描きの丸、`brackets` は角括弧、`squiggle` は波下線を残す。印が文字の外に付くので、前後や行間に余白を取る。`reverse` を加えると印を消すところまで再生する。
+- `trace` は動く要素の中心が通った線を `color` で引く。すべての `path` と `route` に使える。往復や巻き戻しでは線も戻る。`ease=linear` は曲線のパラメータを一定の速さで進める。
+- `cycloid` と `trochoid` は 2 周分進んで `(dx,dy)` に到着する。`cardioid`、`astroid`、`deltoid`、`rose`、`lissajous`、`spirograph` は出発点に戻る。`rose` と `lissajous` の出発点は模様の中央。静止 PDF にも軌跡を載せるには、見本のように TikZ で下絵を描く。
+
+### 効果名の一覧
+
+`none` は効果なし。登場と退場は同じ名前で指定できる。退場では登場の動きを逆にたどる。飛び出す方向は `direction` に従う。即時表示は `in=appear`、即時非表示は `out=disappear`。
+
+- **登場・退場**　`fade`、`fly`、`float`、`split`、`wipe`、`shape`、`wheel`、`bars`、`grow-turn`、`zoom`、`swivel`、`bounce`、`blinds`、`box`、`checkerboard`、`circle`、`diamond`、`plus`、`dissolve`、`peek`、`strips`、`wedge`、`expand`、`contract`、`stretch`、`compress`、`spin`、`spiral`、`rise`、`sink`、`drift`、`flip`、`fold`、`unfold`、`boomerang`、`pinwheel`、`whip`、`swing`、`drop`、`crawl`、`credits`、`light-speed`、`slingshot`、`arc`、`glide`、`shimmer`、`flash`、`faded-zoom`、`faded-swivel`、`ink`、`halftone`、`iris`、`zipper`、`rings`、`brushstroke`、`spiral-wipe`、`confetti`、`accordion`、`sand`、`draw`、`bar`、`typewriter`、`scramble`、`pixelate`、`glitch`、`chromatic`、`liquid`、`smoke`、`burn`、`origami`、`magnet`、`domino`、`elastic`、`stamp`、`random`
+- **強調**　`pulse`、`spin`、`grow`、`shrink`、`grow-shrink`、`teeter`、`wave`、`shake`、`bounce`、`blink`、`flash`、`transparency`、`color`、`color-pulse`、`highlight`、`underline`、`bold`、`darken`、`lighten`、`desaturate`、`contrast`、`complement`、`shimmer`、`wobble`、`swing`、`heartbeat`、`pop`、`glow`、`flicker`、`blast`、`brush`、`color-wave`、`vertical-grow`、`encircle`、`brackets`、`squiggle`、`sparkles`、`echo`、`sonar`、`crosshair`、`magnify`、`scan`、`spotlight`、`breathing`、`pendulum`
+- **移動経路**　`line`、`arc`、`wave`、`zigzag`、`bounce`、`loop`、`circle`、`square`、`triangle`、`diamond`、`pentagon`、`hexagon`、`octagon`、`star`、`star-4`、`star-6`、`star-8`、`heart`、`figure-eight`、`vertical-eight`、`spiral`、`spring`、`turn`、`curve`、`stairs`、`s-curve`、`heartbeat`、`decaying-wave`、`loop-de-loop`、`football`、`peanut`、`teardrop`、`plus`、`crescent`、`trapezoid`、`cycloid`、`trochoid`、`cardioid`、`astroid`、`deltoid`、`rose`、`lissajous`、`spirograph`、`custom`
+- **画面切り替え**　`fade`、`push`、`wipe`、`cut`、`cover`、`uncover`、`dissolve`、`glitter`、`fly`、`split-in`、`split-out`、`box-in`、`box-out`、`blinds`、`morph`、`zoom`、`pan`、`flip`、`cube`、`rotate`、`gallery`、`switch`、`doors`、`curtain`、`flash`、`fade-black`、`checkerboard`、`bars`、`circle`、`diamond`、`wheel`、`honeycomb`、`strips`、`vortex`、`ripple`、`page-curl`、`wind`、`shred`、`fracture`、`fall`、`reveal`、`ink`、`halftone`、`iris`、`zipper`、`rings`、`brushstroke`、`spiral-wipe`、`confetti`、`accordion`、`sand`、`split-flap`、`filmstrip`、`prism`、`random`
 
 ## フォント（`font`）
 
@@ -740,6 +973,8 @@ geometry・font・color は寸法・書体・文字サイズ・色の値だけ�
 |---|---|
 | `tex/kkbeamer.sty` | 入口。`\kkbeamersetup`、フレーム単位の上書き |
 | `tex/kkbeamer-geometry.sty` | 用紙と寸法 |
+| `tex/kkbeamer-animation.sty` | 要素の動きと画面切り替え |
+| `viewer/` | PDF.js 向けの描画・再生モジュールと HTML のひな型 |
 | `tex/kkbeamer-font.sty` | 書体・数式フォント・文字サイズ |
 | `tex/kkbeamer-color.sty` | 役割の色と配色 |
 | `tex/kkbeamer-heading.sty` | 見出し（レイアウト + 飾り） |
@@ -762,6 +997,7 @@ geometry・font・color は寸法・書体・文字サイズ・色の値だけ�
 | `tests/code-measure.tex` | コードの枠（行番号の欄・行の印・はみ出しの警告）の検査 |
 | `tests/ivory-fullpage.tex`、`ivory-photopage.tex` | look=ivory の全面の型と、絵を主にしたページの検査 |
 | `tools/build.sh` | ビルド（`--render` でページ PNG も） |
+| `tools/test-animation.sh` | `tests/animation.tex` の PDF の切り替え指定と、効果の有無で各ページの見た目が変わらないことを検査する（mutool、pdftoppm を使う） |
 | `tests/layout-measure.tex` | 余白・揃え・上下の釣り合いを調べる検査用の文書 |
 | `tools/test-geometry.sh`、`test-font.sh`、`test-color.sh`、`test-heading-box.sh`、`test-layout.sh`、`test-code.sh` | 各モジュールの検査一式 |
 | `tools/layout-check.py` | PDF の画像から余白・揃え・空きの釣り合いを調べる |

@@ -1,0 +1,20 @@
+% 文字サイズと行送り（size・scale・leading）と、本文中での変更
+\input{regression-test}
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\setbeamertemplate{navigation symbols}{}
+\makeatletter
+\newcommand\showsize[1]{{#1\TYPE{\string#1: \f@size\space / \f@baselineskip}}}
+\makeatother
+\begin{document}
+\START
+\showsize\normalsize\showsize\small\showsize\large\showsize\Large
+\kkbeamersetup{font = {size = 24, scale = 1.25, leading = 1.6}}
+\showsize\normalsize\showsize\large
+\begin{frame}[kkb={font/size=30}]{Title}
+  \showsize\normalsize
+\end{frame}
+\begin{frame}{Title}
+  \showsize\normalsize
+\end{frame}
+\END

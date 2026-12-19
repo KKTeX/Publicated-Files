@@ -1,5 +1,9 @@
 -- kkbeamer-phrase.lua — 和文を文節の切れ目でだけ改行させる
 --
+-- Copyright (c) 2026 Kosei Kawaguchi (a.k.a. KKTeX)
+-- Released under the MIT License (see LICENSE.md)
+-- kkbeamer v0.1.0 (2026-12-18)
+--
 -- 属性 kkbeamer@phrase が付いた段落で、文節の途中にある改行の候補を消す
 -- （pre_linebreak_filter で、LuaTeX-ja が字の間に入れたグルーの前に \penalty10000 を置く）。
 -- 文節は字の種類の切り替わりで推定する（辞書は使わない）。

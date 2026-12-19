@@ -1,0 +1,175 @@
+% bash tools/build.sh examples/studio-demo.tex
+% node tools/animation-preview.mjs build/studio-demo.pdf
+% node tools/animation-video.mjs build/studio-demo.pdf build/studio-demo.mp4 1920 60 1.05
+\documentclass{beamer}
+\usepackage{kkbeamer}
+\usepackage{tikz}
+\kkbeamersetup{look=ivory,geometry={paper=16:9,margin=64,valign=middle},
+  animation={duration=.58,transition=fade}}
+\setbeamertemplate{navigation symbols}{}
+\definecolor{deep}{HTML}{0E2537}
+\definecolor{skyblue}{HTML}{85D7ED}
+\definecolor{butter}{HTML}{FFD369}
+\definecolor{blueink}{HTML}{006382}
+\definecolor{brick}{HTML}{C34821}
+\definecolor{paperwhite}{HTML}{FAF9F4}
+\newenvironment{scene}[2]{%
+  \begin{tikzpicture}[x=\kkbunit,y=\kkbunit,inner sep=0pt,outer sep=0pt,
+    every node/.style={text=#2,font=\bfseries\kkbfontsize{20}}]
+  \path[use as bounding box] (0,0) rectangle (832,420);
+  \fill[overlay,#1] (-85,-85) rectangle (917,505);
+}{\end{tikzpicture}}
+\newcommand\headmark[3]{%
+  \node[anchor=west,font=\bfseries\kkbfontsize{16}] at (0,403) {kkbeamer\quad / \quad #1};
+  \node[anchor=east,font=\ttfamily\kkbfontsize{17}] at (832,403) {#3};
+  \node[anchor=west,font=\bfseries\kkbfontsize{39}] at (0,332) {#2};}
+\newcommand\titleline[2]{%
+  {\kkbfontsize{16}\bfseries\color{blueink}kkbeamer\quad / \quad #1\par}
+  \vspace{18\kkbunit}{\kkbfontsize{39}\bfseries\color{deep}#2\par}}
+\newcommand\piece[3]{%
+  \begin{tikzpicture}[x=\kkbunit,y=\kkbunit]
+    \fill[#1,rounded corners=7\kkbunit] (0,0) rectangle (#2,174);
+    \node[text=deep,font=\kkbfontsize{42}] at (#2/2,87) {$#3$};
+  \end{tikzpicture}}
+\newcommand\tilemark[1]{%
+  \begin{tikzpicture}[x=\kkbunit,y=\kkbunit]
+    \fill[#1,rounded corners=20\kkbunit] (0,0) rectangle (129,129);
+    \fill[deep] (20,23)--(20,106)--(53,106)--(53,65)--(91,106)--(113,106)--(79,64)--(113,23)--(89,23)--(53,60)--(53,23)--cycle;
+    \fill[paperwhite] (96,84) circle[radius=12\kkbunit];
+  \end{tikzpicture}}
+\newcommand\sample[5]{%
+  \node at (#1,179) {\kkbanimate[in=#2,duration=1.75,delay=#4,out=#3,out-start=with,hold=3+#4]{\tilemark{#5}}};
+  \node[font=\ttfamily\kkbfontsize{17}] at (#1,66) {#2};
+  \node[font=\ttfamily\kkbfontsize{17},text=skyblue] at (#1,36) {#3};}
+\begin{document}
+% 1. The tagged paths are ordinary TikZ paths on paper.
+\begin{frame}
+  \begin{scene}{deep}{paperwhite}
+    \headmark{01\quad DRAW}{線をたどる}{kkb draw + scan}
+    \draw[white!18!deep,step=52\kkbunit] (0,0) grid (832,260);
+    \draw[white!50!deep,line width=1\kkbunit] (0,130)--(832,130);
+    \draw[skyblue,line width=5\kkbunit,line cap=round,
+      kkb fx={in=draw,emphasis=scan,duration=2.4,ease=linear,color=FFD369}]
+      (0,130) .. controls (64,130) and (85,240) .. (180,240)
+      .. controls (312,240) and (314,20) .. (416,20)
+      .. controls (518,20) and (520,240) .. (652,240)
+      .. controls (747,240) and (768,130) .. (832,130);
+    \foreach \x/\y in {0/130,180/240,416/20,652/240,832/130}
+      \fill[butter] (\x,\y) circle[radius=6\kkbunit];
+  \end{scene}
+\end{frame}
+\begin{frame}
+  \begin{scene}{paperwhite}{deep}
+    \headmark{01\quad FOCUS}{長方形を二つに分ける}{spotlight}
+    \node at (265,149) {\kkbanimate[emphasis=spotlight,duration=2]{\piece{skyblue}{230}{ab}}};
+    \node at (560,149) {\kkbanimate[emphasis=spotlight,duration=2,start=after]{\piece{butter}{350}{ac}}};
+    \node at (119,149) {$a$};\node at (265,29) {$b$};\node at (560,29) {$c$};
+  \end{scene}
+\end{frame}
+% 2. Named camera stops and repeated factors.
+\begin{frame}
+  \begin{scene}{deep}{paperwhite}
+    \headmark{02\quad CAMERA}{それぞれの面積を求める}{left / right / home}
+    \node at (204,146) {\kkbobject{left}{\piece{skyblue}{240}{3\times4=12}}};
+    \node at (516,146) {\kkbobject{right}{\piece{butter}{360}{3\times6=18}}};
+  \end{scene}
+  \kkbcamera[scale=2.2,duration=1.05]{left}
+  \kkbcamera[scale=2.2,duration=1.25]{right}
+  \kkbcamera{home}
+\end{frame}
+\begin{frame}
+  \titleline{02\quad MORPH}{分配法則を行き来する}
+  % handout and trans show all three lines together.
+  \def\equationsize{38}
+  \mode<beamer>{\def\equationsize{68}\vspace{48\kkbunit}}
+  {\kkbfontsize{\equationsize}\color{blueink}
+  \begin{kkbderive}[1.55]
+    a(b+c) \\ ab+ac \\ a(b+c)
+  \end{kkbderive}}
+  \mode<beamer>{\vspace{50\kkbunit}}
+  \centering{\kkbfontsize{27}$3\,(4+6)=3\times4+3\times6$}
+\end{frame}
+% 3. Use the same data as numbers, bars, a pie, a table and a program.
+\begin{frame}
+  \begin{scene}{paperwhite}{deep}
+    \headmark{03\quad DATA}{合計を確かめる}{count + bar}
+    \node[anchor=west,text=blueink,font=\bfseries\kkbfontsize{115}] at (56,162)
+      {\kkbcount[duration=2.5]{0}{30}};
+    \node at (126,48) {$12+18$};
+    \node at (576,137) {\kkbchart[duration=1.45,stagger=.52]{左/12/blueink,右/18/brick,合計/30/deep}};
+  \end{scene}
+\end{frame}
+\begin{frame}
+  \begin{scene}{paperwhite}{deep}
+    \headmark{03\quad DATA}{全体に占める割合}{pie + table}
+    \node at (211,144) {\kkbchart[type=pie,stagger=.55]{左/12/blueink,右/18/brick}};
+    \node[font=\kkbfontsize{25}] at (625,144) {\renewcommand\arraystretch{1.55}%
+      \begin{kkbtableanim}[by=row,in=rise]{lrr}
+        部分 & 面積 & 割合\\
+        左 & $12$ & $40\%$\\
+        右 & $18$ & $60\%$
+      \end{kkbtableanim}};
+    \draw[blueink!35,line width=1\kkbunit] (497,170)--(753,170);
+  \end{scene}
+\end{frame}
+\begin{frame}
+  \titleline{03\quad CODE}{計算をコードで追う}
+  \bigskip
+\begin{codeblock}[title=area.py,focus lines={1|2-3|4},morph code=area,code font=\ttfamily\kkbfontsize{25}]
+a, b, c = 3, 4, 6
+left = a * b
+right = a * c
+print(left + right)
+\end{codeblock}
+\end{frame}
+\begin{frame}[kkb={animation={transition=morph,duration=1.15}}]
+  \titleline{03\quad CODE}{計算をコードで追う}
+  \bigskip
+\begin{codeblock}[title=area.py,morph code=area,code font=\ttfamily\kkbfontsize{25}]
+a, b, c = 3, 4, 6
+print(a * (b + c))
+\end{codeblock}
+\end{frame}
+% 4. Kinetic type, materials, and connected objects.
+\begin{frame}
+  \begin{scene}{deep}{paperwhite}
+    \headmark{04\quad TYPE}{文字にリズムを付ける}{typewriter / scramble / domino}
+    \node[font=\bfseries\kkbfontsize{43}] at (416,222)
+      {\kkbanimatetext[in=typewriter,duration=.13,stagger=.12,color=FFD369]{一本の線から始まる}};
+    \node[text=skyblue,font=\bfseries\kkbfontsize{45}] at (416,133)
+      {\kkbanimatetext[in=scramble,delay=1.1,duration=1,stagger=.095,color=85D7ED]{MOTION}};
+    \node[text=butter,font=\bfseries\kkbfontsize{45}] at (416,45)
+      {\kkbanimatetext[in=domino,order=center-out,delay=2.6,stagger=.18,duration=.75]{ANIMATION}};
+  \end{scene}
+\end{frame}
+\begin{frame}
+  \begin{scene}{deep}{paperwhite}
+    \headmark{04\quad EFFECTS}{現れて、消える}{in / out}
+    \sample{97}{pixelate}{smoke}{0}{skyblue}
+    \sample{309}{liquid}{burn}{.23}{butter}
+    \sample{521}{origami}{glitch}{.46}{skyblue}
+    \sample{733}{stamp}{chromatic}{.69}{butter}
+  \end{scene}
+\end{frame}
+\begin{frame}
+  \begin{scene}{paperwhite}{deep}
+    \headmark{04\quad MOTION}{動く図形を矢印で結ぶ}{kkb connect}
+    \node (A) at (149,94) {\kkbobject{first}{\tilemark{skyblue}}};
+    \node (B) at (660,209) {\kkbobject{last}{\tilemark{butter}}};
+    \draw[->,blueink,line width=3\kkbunit,shorten <=9\kkbunit,shorten >=9\kkbunit,
+      kkb connect=first/last] (A)--(B);
+  \end{scene}
+  \kkbplay{first}{move={118,-125},duration=1.8,start=with}
+  \kkbplay{last}{move={-60,110},duration=1.8,start=with}
+  \kkbplay{first,last}{home,duration=1.65,start=after}
+\end{frame}
+\begin{frame}
+  \begin{scene}{deep}{paperwhite}
+    \headmark{04\quad MOTION}{動きに余韻を残す}{magnet / elastic}
+    \node at (223,165) {\kkbanimate[in=magnet,emphasis=pendulum,duration=1.8]{\tilemark{skyblue}}};
+    \node at (609,165) {\kkbanimate[in=elastic,emphasis=breathing,duration=1.8]{\tilemark{butter}}};
+    \node[font=\ttfamily\kkbfontsize{21}] at (223,39) {pendulum};
+    \node[font=\ttfamily\kkbfontsize{21}] at (609,39) {breathing};
+  \end{scene}
+\end{frame}
+\end{document}

@@ -1,0 +1,21 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+paper: 455.24408pt x 256.0748pt
+unit: 0.47421pt
+kkbu{10}: 4.74213pt
+textwidth: 407.82281pt
+frame bodywidth: 407.82281pt
+frame bodyheight: 192.20438pt
+[1
+KKLAYOUT 1 14336674 29834876 16782118 1864680 1243120 994496 745872
+]
+kkb margin=30, bodywidth: 426.79132pt
+[2
+KKLAYOUT 2 14336674 29834876 16782118 932340 932340 994496 745872
+]
+next frame, bodywidth: 407.82281pt
+[3
+KKLAYOUT 3 14336674 29834876 16782118 1864680 1243120 994496 745872
+]
+***************
+Compilation 1 of test file completed with exit status 0
